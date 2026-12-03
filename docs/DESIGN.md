@@ -1,0 +1,308 @@
+# transfer-ledger: design
+
+A double-entry ledger that records money transfers exactly once, even when clients retry, Kafka delivers a message twice, or a process dies partway through. Every posted transfer reaches Kafka through a transactional outbox, and a separate service builds account statements from those events.
+
+The project exists to show the failure handling, not the features. The headline is a reproducible run: thousands of transfers, a share of them retried or sent twice at the same time, and processes killed at exactly the worst moments. Afterwards an invariant checker reports zero balance errors and zero duplicate effects.
+
+Revision 2 (2026-12-02) folds in a design review. Section 12 lists what changed and why.
+
+## 1. Guarantees
+
+| # | Guarantee | Enforced by |
+|---|---|---|
+| G1 | **Conservation.** A posted transfer has exactly two journal entries, for its own accounts and amount, summing to zero. A rejected transfer has none. Money enters and leaves only through `external` accounts. | Both entries are written in the posting transaction. A deferred constraint trigger checks each transfer at commit. Re-checked by `check.sql`. |
+| G2 | **Balances match the journal.** `accounts.balance_minor` equals the sum of that account's entries. | Only the posting path writes either one, in the same transaction. Checked by `check.sql`, which can't be enforced cheaply at every commit. |
+| G3 | **No overdraft** on customer accounts. | Funds check under the row lock. `CHECK` constraint as the backstop. |
+| G4 | **Idempotent requests.** A valid request with an `Idempotency-Key` takes effect at most once. A replay returns the same response. The same key with a different body gets 409. Invalid requests never consume a key. | Validation before the transaction, a unique key, and a request hash. |
+| G5 | **One event per posted transfer, written atomically.** A posted transfer has exactly one outbox row, and a rolled-back transfer has none. | The outbox row is in the posting transaction, with `UNIQUE (aggregate_id, event_type)`. |
+| G6 | **Each event is applied once downstream**, though it may be delivered more than once. | At-least-once relay, plus the consumer's inbox table in the same DB transaction as the projection, with offsets committed after it. Assumes the broker keeps acked records (section 5). |
+| G7 | **Statements converge on the ledger** once lag is zero and the dead-letter topic is empty. | Reconciliation compares every `(entry_id, amount, balance_after)` in both directions. |
+
+Non-goals: currency conversion, authentication, a UI, sharding, multi-region, real payment rails.
+
+## 2. Architecture
+
+```
+client ── POST /transfers (Idempotency-Key) ──▶ ledger-api ──▶ ledger-db (PostgreSQL)
+                                                   one transaction: transfer + 2 entries + balances + outbox row
+                                                                     │
+                                          ledger-relay (same codebase, relay profile, one instance)
+                                          read batch → send → mark acked rows
+                                                                     ▼
+                                                 Kafka  ledger.transfer-posted.v1  (key = transfer id)
+                                                                     │ at-least-once
+                                                                     ▼
+                                    statement-service ──▶ statements-db (PostgreSQL)
+                                    inbox + projection, one transaction per record     GET /accounts/{id}/statement
+```
+
+- **Three processes from two codebases.** `ledger-api` and `ledger-relay` are the same Spring Boot app started with different profiles. That way a relay crash, which is injected on purpose, never takes the API down with it.
+- **Two databases.** The statement feed is a read model that can lag or fail without blocking transfers, so its writes don't compete with ledger locks. Nothing else is split out.
+
+**Stack:** Java 25, Spring Boot 4.2, Spring JDBC (`JdbcClient` with hand-written SQL), Flyway, PostgreSQL 17, Kafka 4 (KRaft), Spring for Apache Kafka, Micrometer/Prometheus, JUnit 5, Testcontainers, k6, Docker Compose, GitHub Actions.
+
+## 3. Data model
+
+```sql
+-- ledger-db
+CREATE TABLE accounts (
+  id            uuid PRIMARY KEY,
+  kind          text NOT NULL CHECK (kind IN ('customer', 'external')),
+  currency      char(3) NOT NULL,
+  balance_minor bigint NOT NULL DEFAULT 0,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT no_overdraft CHECK (kind = 'external' OR balance_minor >= 0)
+);
+
+CREATE TABLE transfers (
+  id              uuid PRIMARY KEY,
+  idempotency_key text NOT NULL UNIQUE CHECK (length(idempotency_key) BETWEEN 8 AND 128),
+  request_hash    bytea NOT NULL,                 -- SHA-256 of from|to|amount|currency
+  from_account_id uuid NOT NULL REFERENCES accounts(id),
+  to_account_id   uuid NOT NULL REFERENCES accounts(id),
+  amount_minor    bigint NOT NULL CHECK (amount_minor > 0),
+  currency        char(3) NOT NULL,
+  status          text NOT NULL CHECK (status IN ('posted', 'rejected')),
+  reject_reason   text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  CHECK (from_account_id <> to_account_id)
+);
+
+CREATE TABLE journal_entries (
+  id                  bigserial PRIMARY KEY,
+  transfer_id         uuid NOT NULL REFERENCES transfers(id),
+  account_id          uuid NOT NULL REFERENCES accounts(id),
+  amount_minor        bigint NOT NULL CHECK (amount_minor <> 0),   -- negative = debit
+  balance_after_minor bigint NOT NULL
+);
+CREATE INDEX ON journal_entries (account_id, id);
+CREATE INDEX ON journal_entries (transfer_id);
+-- G1 at commit: DEFERRABLE INITIALLY DEFERRED constraint trigger on journal_entries and transfers.
+-- For each touched transfer: posted → exactly 2 entries, summing to 0, on its from/to accounts, ±amount;
+-- rejected → 0 entries.
+
+CREATE TABLE outbox (
+  id           bigserial PRIMARY KEY,
+  event_id     uuid NOT NULL UNIQUE,
+  event_type   text NOT NULL,
+  aggregate_id uuid NOT NULL REFERENCES transfers(id),
+  payload      jsonb NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  published_at timestamptz,
+  attempts     int NOT NULL DEFAULT 0,
+  failed_at    timestamptz,                      -- set after repeated send failures; skipped until repaired
+  UNIQUE (aggregate_id, event_type)
+);
+CREATE INDEX outbox_pending ON outbox (id) WHERE published_at IS NULL AND failed_at IS NULL;
+```
+
+```sql
+-- statements-db
+CREATE TABLE inbox (event_id uuid PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE statement_lines (
+  entry_id bigint PRIMARY KEY, account_id uuid NOT NULL, transfer_id uuid NOT NULL,
+  amount_minor bigint NOT NULL, balance_after_minor bigint NOT NULL,
+  posted_at timestamptz NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE daily_totals (                      -- running counters: NOT idempotent on their own
+  account_id uuid, day date,                     -- day = (posted_at AT TIME ZONE 'UTC')::date
+  debits_minor bigint NOT NULL, credits_minor bigint NOT NULL, entry_count int NOT NULL,
+  PRIMARY KEY (account_id, day));
+```
+
+Money is `bigint` minor units (cents) in the database and `long` in Java. There are no floating-point amounts anywhere.
+
+## 4. Posting a transfer
+
+```
+0. Validate in Java, outside any transaction, and answer 400 on failure. A rejected request consumes no key.
+   Key 8–128 chars; amount > 0 and under the per-transfer limit; from ≠ to; currency is ISO-4217.
+1. Fast path: SELECT transfer by idempotency_key.
+   Found → same request_hash: replay; different: 409. Done.
+2. BEGIN (READ COMMITTED; SET LOCAL lock_timeout = '2s', statement_timeout = '5s')
+   a. SELECT id, kind, currency, balance_minor FROM accounts
+        WHERE id IN (:from, :to) ORDER BY id FOR NO KEY UPDATE
+      Fewer than 2 rows → ROLLBACK, 404. Currency mismatch → ROLLBACK, 422. No key consumed.
+   b. INSERT INTO transfers (...) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id
+      No row → a duplicate committed while we waited. ROLLBACK, then step 1 (replay or 409).
+   c. Funds short (customer account) → UPDATE status = 'rejected'. COMMIT, 422.
+      A rejection is the final answer for that key: a retry gets the same 422, even after funding.
+   d. UPDATE both balances (RETURNING the new values); INSERT 2 journal entries with balance_after;
+      INSERT the outbox row. COMMIT, 201.
+3. 40P01, 55P03 (lock timeout) or a lost connection → ROLLBACK, then retry the whole thing from step 1
+   with the same key: up to 3 tries with jittered backoff, then 503. The key stays unclaimed, so the
+   client can retry with it.
+```
+
+- **Why lock the accounts before inserting the transfer.** Inserting a row that references `accounts` takes a `FOR KEY SHARE` lock on those rows, for the foreign key. `FOR UPDATE` conflicts with `FOR KEY SHARE`. In revision 1, which claimed the key first and then locked with `FOR UPDATE`, two transfers sharing an account each held the key-share lock and waited to upgrade, a deadlock regardless of id order. Locking first, with `FOR NO KEY UPDATE`, avoids it twice over:
+  - `NO KEY UPDATE` does not conflict with other transactions' key-share locks;
+  - this transaction already holds the stronger lock when its own inserts check the foreign keys.
+
+  `PostingIT.sharedAccountNoDeadlock` reproduces the revision-1 deadlock with `FOR UPDATE` and shows it is gone.
+- **Hot accounts.** Every transfer touching one account queues on its row lock. `lock_timeout` turns a long queue into a fast 503 that the client retries, instead of an exhausted connection pool. Hot-account throughput is measured, not hidden.
+- **Replays rebuild the response from immutable rows** (the transfer plus its entries), with the header `Idempotent-Replayed: true`. Keys are kept as long as the transfer row. Retention and per-client key scoping are noted as production follow-ups.
+- **Seeding** goes through this same path: transfers from an external account, never direct balance inserts.
+
+### Event payload (`ledger.transfer-posted.v1`, key = transfer id)
+
+```json
+{ "event_id": "…", "schema_version": 1, "transfer_id": "…", "posted_at": "…",
+  "amount_minor": 2500, "currency": "USD",
+  "entries": [ { "entry_id": 101, "account_id": "…", "amount_minor": -2500, "balance_after_minor": 7500 },
+               { "entry_id": 102, "account_id": "…", "amount_minor":  2500, "balance_after_minor": 12500 } ] }
+```
+
+Consumers ignore unknown fields. A breaking change gets a new topic version.
+
+## 5. Outbox relay (`ledger-relay`, one instance)
+
+```
+loop:
+  rows = SELECT id, event_id, aggregate_id, payload FROM outbox
+           WHERE published_at IS NULL AND failed_at IS NULL ORDER BY id LIMIT 100   -- no transaction held
+  send all (producer: acks=all, enable.idempotence=true, max.in.flight=5, max.block.ms=5s, delivery.timeout.ms=30s)
+  for each send result:
+    ok     → acked += id
+    failed → UPDATE outbox SET attempts = attempts + 1,
+               failed_at = CASE WHEN attempts + 1 >= 10 THEN now() END WHERE id = :id
+  UPDATE outbox SET published_at = now() WHERE id = ANY(:acked)          -- one short transaction
+  sleep 50 ms if the batch was empty; back off exponentially while Kafka is unreachable
+```
+
+- **No database transaction is held while waiting on Kafka,** so a slow broker can't pin connections, hold locks, or stall vacuum.
+- **The crash window.** If the relay dies after Kafka acked a record but before `published_at` was written, it sends the row again on restart, with the same `event_id`. The producer's idempotence can't catch this, because the restart makes a fresh send. The consumer's inbox does. This is the window the fault hook targets.
+- **One bad row can't block the rest.** After 10 failures a row gets `failed_at` and is skipped. `outbox_failed` is a metric. A repair command resets it, and a non-empty failed set counts as drift.
+- **One instance only.** A second instance would need claim leases, and order is not required downstream. `SKIP LOCKED` with leases is a stretch goal.
+- **Kafka durability assumption.** G6 holds only if acked records survive. Compose runs one broker for development, so the README is explicit about that. The production setting is `replication.factor=3`, `min.insync.replicas=2`, unclean leader election off. A 3-broker Compose file with a broker kill is a stretch goal.
+- **Why not Kafka transactions, or CDC?** Kafka's exactly-once covers Kafka→Kafka, so the DB→Kafka edge still needs the outbox and the Kafka→DB edge still needs the inbox. CDC (Debezium) gives lower latency for more infrastructure. Comparing it is a stretch goal.
+- **No cleanup in v1.** Rows stay for audit. In production: delete published rows older than the recovery horizon, in batches. Past that horizon, rebuild the projection from the journal (section 6).
+
+## 6. statement-service (consumer)
+
+- **Listener setup:** a synchronous record listener, `enable.auto.commit=false`, `AckMode.RECORD`. Values are read through `ErrorHandlingDeserializer`, so a malformed record reaches the error handler instead of stalling `poll()`.
+- **Per record, one DB transaction:**
+
+  ```
+  INSERT INTO inbox (event_id) ON CONFLICT DO NOTHING   → 0 rows: already applied. Commit and ack.
+  INSERT the statement_lines (entry_id primary key)
+  UPSERT daily_totals += …                              → why the inbox is necessary
+  COMMIT, then the container commits the offset
+  ```
+
+- **Two crash windows, both tested.**
+  - Before the DB commit: nothing was applied, and the record is redelivered.
+  - After the DB commit but before the offset commit: the record is redelivered and the inbox skips it.
+- **Two kinds of error.**
+  - **Transient** (DB unreachable, timeouts): retried with exponential backoff and no limit. The offset does not move, and the consumer pauses instead of skipping.
+  - **Permanent** (deserialization, schema or validation failure): sent to `ledger.transfer-posted.v1.DLT` only after the DLT send is confirmed, then skipped. A non-empty DLT is drift. `make replay-dlt` re-applies records after a fix, keeping their `event_id`.
+- **Ordering.** Lines are keyed by `entry_id`. One account's entry ids increase in commit order, because its row lock serializes posting. Counters add up the same in any order. While lag is non-zero, a statement can briefly miss an earlier entry, so it is eventually consistent. `GET /accounts/{id}/statement` returns lines by `entry_id` and the time of the newest applied event. Strict per-account order would need per-account events keyed by account id.
+- **Rebuild.** Truncate `inbox`, `statement_lines` and `daily_totals` together, then reset the consumer group's offsets to the beginning.
+
+## 7. Failure matrix
+
+| # | Failure | What happens | Covered by |
+|---|---|---|---|
+| F1 | Client times out after commit and retries | Fast-path replay, applied once | `IdempotencyIT.retryAfterCommitReplays` |
+| F2 | The same request sent twice concurrently | One posts. The other waits on the account lock, then replays | `IdempotencyIT.concurrentDuplicates` (20 threads, 1 key) |
+| F3 | Same key, different body | 409. Nothing posted | `IdempotencyIT.keyReuseRejected` |
+| F4 | Invalid input, or an unknown account | 400 or 404. Key not consumed. A later valid request with that key posts | `IdempotencyIT.invalidDoesNotConsumeKey` |
+| F5 | Crash inside the posting transaction | Full rollback. The retry posts | `PostingIT.rollbackLeavesNothing` |
+| F6 | Concurrent transfers sharing an account (A→B, B→A, A→C) | No deadlock | `PostingIT.sharedAccountNoDeadlock` (inserts forced to interleave) |
+| F7 | Relay dies after the Kafka ack, before marking | Republished with the same `event_id`. The inbox skips it | `OutboxCrashIT` (one-shot hook) |
+| F8 | Kafka unavailable | Transfers still commit. The relay backs off, then drains | `OutboxIT.brokerDownThenUp` |
+| F9 | A row Kafka always rejects | Quarantined after 10 tries. The rows behind it keep flowing | `OutboxIT.poisonRowQuarantined` |
+| F10 | Consumer dies after the DB commit, before the offset commit | Redelivered, skipped by the inbox | `InboxCrashIT.afterDbCommit` |
+| F11 | Consumer dies before the DB commit | Redelivered, applied once | `InboxCrashIT.beforeDbCommit` |
+| F12 | statements-db down for 30 s | Consumer pauses and retries. Nothing goes to the DLT | `ConsumerIT.transientDbOutage` |
+| F13 | Malformed record | DLT after the confirmed send. The partition keeps flowing | `DeadLetterIT` |
+| F14 | ledger-db restarts mid-load | In-flight transactions abort. Clients retry with the same key | chaos run |
+
+**Fault hooks** are one-shot and count when they fire, so a run can prove it exercised each window:
+- `FAULT=relay-after-ack:3` halts the relay JVM (`Runtime.halt`) on its 1st, 2nd and 3rd batch after the acks, before the mark.
+- `FAULT=consumer-after-commit:2` does the same for the consumer, after the DB commit and before the offset commit.
+
+The hooks are off unless set, and they are only built into the `chaos` profile.
+
+## 8. Measurement
+
+Two separate runs, because latency measured during deliberate crashes isn't a latency measurement.
+
+### Correctness run (`make chaos`): pass/fail
+1. `docker compose up` with pinned images. Then seed 1,000 customer accounts through the posting path, with fixed starting balances and a fixed random seed.
+2. k6 runs an open-loop arrival rate of 10,000 logical transfers.
+   - Each logical transfer has one idempotency key. The client reuses it on timeouts, 5xx and resets.
+   - 25% are sent a second time on purpose, a third of them at the same moment as the first. 1% reuse a key with a different body.
+   - k6 writes a per-key log of every logical operation and its final outcome.
+3. Faults:
+   - the relay hook fires 3 times;
+   - the consumer hook fires 2 times;
+   - statements-db is stopped for 30 s;
+   - ledger-db restarts once.
+   The run fails if a hook did not fire.
+4. Wait for drain, with a deadline: outbox pending = 0, consumer lag = 0.
+5. `check.sql` plus the reconciler then require all of these:
+   - G1–G3 hold;
+   - every logical operation in the k6 log matches exactly one transfer row with the expected status, and nothing else is posted;
+   - republications counted from Kafka (records grouped by `event_id`) are greater than 0, and duplicate applications are 0;
+   - statement lines match journal entries exactly, in both directions;
+   - DLT and failed outbox rows are 0, except the deliberate F13 record.
+
+### Latency run (`make bench`): no faults
+- Warm up for 30 s, then 3 trials at each of several fixed offered rates.
+- Two traffic shapes: uniform, and one hot account on 30% of transfers.
+- Reports achieved throughput, dropped iterations, p50/p95/p99 of `POST /transfers` by outcome, and p95 from commit to visible in a statement (`statement_lines.applied_at − posted_at`).
+- Hardware, Docker resources and image versions are recorded in `bench/results/<date>-<machine>.json`. The README tables are generated from it.
+
+**CI** runs unit tests and the Testcontainers integration tests on every push. Those include the deterministic crash tests F7, F10 and F11. The full chaos and bench runs are local.
+
+## 9. Observability
+
+- **Metrics (Micrometer):**
+  - `ledger_transfer_seconds` (by outcome);
+  - `ledger_replays_total`;
+  - `ledger_lock_timeouts_total`;
+  - `outbox_pending`;
+  - `outbox_oldest_age_seconds`;
+  - `outbox_failed`;
+  - `relay_published_total`;
+  - `statements_duplicates_skipped_total`;
+  - `statements_dlt_total`;
+  - consumer lag.
+- **Logs:** structured, carrying `transfer_id` and `event_id`.
+
+## 10. Trade-offs, decided
+
+- **Row locks (`FOR NO KEY UPDATE`) rather than SERIALIZABLE.** The behavior is predictable and the failure mode easy to explain. SERIALIZABLE would need retries on every conflict under contention. Measuring both is a stretch goal.
+- **A cached balance next to the journal, rather than computing it.** Reads are O(1) and the funds check runs under the lock. G2 is checked, not assumed.
+- **A sticky rejection.** A 422 for insufficient funds is the final answer for that key, as payment APIs treat a decline. Retry with a new key after funding.
+- **A polling outbox with one relay, rather than CDC or leased multi-relay.** It is simple and easy to own. Both alternatives are stretch goals.
+- **An inbox rather than Kafka exactly-once.** The edges are DB↔Kafka, where Kafka's exactly-once doesn't reach.
+
+## 11. Questions this design should answer in an interview
+
+- **How do you refund a transfer?** With a compensating transfer that references the original. Rows are never updated after posting. A small `POST /transfers/{id}/reversal` is a stretch goal.
+- **Why lock before insert?** See the foreign-key lock deadlock in section 4.
+- **What if the relay crashes after Kafka acks?** It republishes, and the inbox dedupes.
+- **What if Kafka loses an acked record?** That's the replication settings in section 5, plus rebuilding from the journal.
+- **How do you scale the relay or the consumer?** Leases with `SKIP LOCKED`; more partitions; per-account keys if order matters.
+- **What is your timeout budget?** `lock_timeout`, `statement_timeout`, the producer timeouts, and client retries.
+- **How do you reconcile a live system?** Compare up to a watermark, such as events posted more than 5 minutes ago, instead of waiting for lag to be zero.
+- **Key retention and scoping?** Today keys live as long as their transfer row. In production: scope them per client and set a retention window.
+
+## 12. Changes from revision 1 (review by GPT 6.2 Sol, Grok 4.7, Gemini 4 Hydrogen)
+
+1. **Deadlock fix.** Lock the accounts first, with `FOR NO KEY UPDATE`. Claiming the key first and then taking `FOR UPDATE` deadlocked on foreign-key `KEY SHARE` locks (all three reviewers).
+2. **Retries.** They restart the whole transaction from step 1. Retrying inside the failed transaction would hit 25P02.
+3. **Invalid requests** are validated before the transaction and never consume a key. The rejection semantics are stated.
+4. **The relay no longer holds a transaction across Kafka sends.** It marks only acked rows, quarantines rows that keep failing, and runs as its own process.
+5. **Consumer settings.** `AckMode.RECORD`, `ErrorHandlingDeserializer`, and transient errors retried without limit. Only permanent errors reach the DLT, and a non-empty DLT counts as drift.
+6. **Dropped the "inbox off" demo.** The `entry_id` primary key made it roll back instead of inflating totals. The headline is now republications measured from Kafka against duplicate applications.
+7. **Benchmark.**
+   - The correctness and latency runs are separate.
+   - Fault hooks are one-shot and their firing is verified.
+   - A per-key k6 log is reconciled against rows.
+   - Load is open-loop.
+   - Seeding goes through the posting path.
+8. **Data model.**
+   - A G1 trigger, `UNIQUE (aggregate_id, event_type)` on the outbox, and `applied_at` on statement lines.
+   - Daily totals bucketed by UTC day.
+   - Two databases instead of one.

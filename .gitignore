@@ -1,0 +1,16 @@
+# Maven / Java
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+# IDEs
+.idea/
+*.iml
+.vscode/
+# macOS
+.DS_Store
+# local env and logs
+.env
+*.log
+# benchmark scratch output (bench/results/*.json gets committed)
+bench/tmp/
