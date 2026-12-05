@@ -1,0 +1,2973 @@
+{
+  "kind": "latency",
+  "date": "2026-12-05T04:20:28+00:00",
+  "config": {
+    "isolations": [
+      "row-locks",
+      "serializable"
+    ],
+    "shapes": [
+      "uniform",
+      "hot"
+    ],
+    "rates": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "trials": 3,
+    "warmup_s": 15,
+    "duration_s": 30,
+    "hot_share": 0.3
+  },
+  "machine": {
+    "id": "m2-max",
+    "cpu": "Apple M2 Max",
+    "cores": 12,
+    "memory_gb": 32,
+    "os": "Darwin 25.6.0",
+    "docker_version": "29.10.1",
+    "docker_cpus": 12,
+    "docker_memory_gb": 7.7
+  },
+  "images": [
+    "apache/kafka:4.4.0",
+    "grafana/k6:2.4.0",
+    "postgres:17",
+    "transfer-ledger/ledger-service:dev",
+    "transfer-ledger/statement-service:dev"
+  ],
+  "summary": [
+    {
+      "isolation": "row-locks",
+      "shape": "uniform",
+      "offered_rps": 100,
+      "trials": 3,
+      "achieved_rps": 100.0,
+      "p50_ms": 1.9,
+      "p95_ms": 3.1,
+      "p99_ms": 4.1,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.0,
+      "dropped_iterations": 0,
+      "commit_to_statement_p95_ms": 58.6
+    },
+    {
+      "isolation": "row-locks",
+      "shape": "uniform",
+      "offered_rps": 500,
+      "trials": 3,
+      "achieved_rps": 500,
+      "p50_ms": 1.2,
+      "p95_ms": 1.8,
+      "p99_ms": 2.8,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.0,
+      "dropped_iterations": 0,
+      "commit_to_statement_p95_ms": 12.6
+    },
+    {
+      "isolation": "row-locks",
+      "shape": "uniform",
+      "offered_rps": 1000,
+      "trials": 3,
+      "achieved_rps": 999.7,
+      "p50_ms": 1.4,
+      "p95_ms": 2.1,
+      "p99_ms": 4.6,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.0,
+      "dropped_iterations": 107,
+      "commit_to_statement_p95_ms": 13.2
+    },
+    {
+      "isolation": "row-locks",
+      "shape": "uniform",
+      "offered_rps": 2000,
+      "trials": 3,
+      "achieved_rps": 1987.6,
+      "p50_ms": 2.1,
+      "p95_ms": 4.1,
+      "p99_ms": 19.9,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.0,
+      "dropped_iterations": 915,
+      "commit_to_statement_p95_ms": 30.5
+    },
+    {
+      "isolation": "row-locks",
+      "shape": "hot",
+      "offered_rps": 100,
+      "trials": 3,
+      "achieved_rps": 100.0,
+      "p50_ms": 2,
+      "p95_ms": 3.6,
+      "p99_ms": 5.4,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.0,
+      "dropped_iterations": 0,
+      "commit_to_statement_p95_ms": 59.1
+    },
+    {
+      "isolation": "row-locks",
+      "shape": "hot",
+      "offered_rps": 500,
+      "trials": 3,
+      "achieved_rps": 500.0,
+      "p50_ms": 1.3,
+      "p95_ms": 1.8,
+      "p99_ms": 3,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.0,
+      "dropped_iterations": 0,
+      "commit_to_statement_p95_ms": 14.1
+    },
+    {
+      "isolation": "row-locks",
+      "shape": "hot",
+      "offered_rps": 1000,
+      "trials": 3,
+      "achieved_rps": 996.0,
+      "p50_ms": 1.6,
+      "p95_ms": 4.6,
+      "p99_ms": 58.3,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.0,
+      "dropped_iterations": 429,
+      "commit_to_statement_p95_ms": 801.4
+    },
+    {
+      "isolation": "row-locks",
+      "shape": "hot",
+      "offered_rps": 2000,
+      "trials": 3,
+      "achieved_rps": 1937.4,
+      "p50_ms": 63.7,
+      "p95_ms": 314.2,
+      "p99_ms": 466.2,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.0,
+      "dropped_iterations": 14390,
+      "commit_to_statement_p95_ms": 1903.3
+    },
+    {
+      "isolation": "serializable",
+      "shape": "uniform",
+      "offered_rps": 100,
+      "trials": 3,
+      "achieved_rps": 100,
+      "p50_ms": 2,
+      "p95_ms": 3.3,
+      "p99_ms": 4.6,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.1,
+      "dropped_iterations": 0,
+      "commit_to_statement_p95_ms": 58.0
+    },
+    {
+      "isolation": "serializable",
+      "shape": "uniform",
+      "offered_rps": 500,
+      "trials": 3,
+      "achieved_rps": 500,
+      "p50_ms": 1.5,
+      "p95_ms": 2,
+      "p99_ms": 3,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.9,
+      "dropped_iterations": 0,
+      "commit_to_statement_p95_ms": 12.7
+    },
+    {
+      "isolation": "serializable",
+      "shape": "uniform",
+      "offered_rps": 1000,
+      "trials": 3,
+      "achieved_rps": 1000,
+      "p50_ms": 1.5,
+      "p95_ms": 2.4,
+      "p99_ms": 11.1,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 8.1,
+      "dropped_iterations": 0,
+      "commit_to_statement_p95_ms": 13.1
+    },
+    {
+      "isolation": "serializable",
+      "shape": "uniform",
+      "offered_rps": 2000,
+      "trials": 3,
+      "achieved_rps": 1981.1,
+      "p50_ms": 2.5,
+      "p95_ms": 27.6,
+      "p99_ms": 83.2,
+      "busy_pct": 0.02,
+      "error_pct": 0.0,
+      "retries_per_1k": 59.7,
+      "dropped_iterations": 1751,
+      "commit_to_statement_p95_ms": 1153.2
+    },
+    {
+      "isolation": "serializable",
+      "shape": "hot",
+      "offered_rps": 100,
+      "trials": 3,
+      "achieved_rps": 100.0,
+      "p50_ms": 2.1,
+      "p95_ms": 3.5,
+      "p99_ms": 4.9,
+      "busy_pct": 0.0,
+      "error_pct": 0.0,
+      "retries_per_1k": 0.2,
+      "dropped_iterations": 0,
+      "commit_to_statement_p95_ms": 58.2
+    },
+    {
+      "isolation": "serializable",
+      "shape": "hot",
+      "offered_rps": 500,
+      "trials": 3,
+      "achieved_rps": 500,
+      "p50_ms": 1.5,
+      "p95_ms": 2.1,
+      "p99_ms": 4.9,
+      "busy_pct": 0.02,
+      "error_pct": 0.0,
+      "retries_per_1k": 8.8,
+      "dropped_iterations": 16,
+      "commit_to_statement_p95_ms": 15.1
+    },
+    {
+      "isolation": "serializable",
+      "shape": "hot",
+      "offered_rps": 1000,
+      "trials": 3,
+      "achieved_rps": 997.4,
+      "p50_ms": 1.7,
+      "p95_ms": 24.4,
+      "p99_ms": 77.6,
+      "busy_pct": 0.8,
+      "error_pct": 0.0,
+      "retries_per_1k": 101.2,
+      "dropped_iterations": 326,
+      "commit_to_statement_p95_ms": 637.2
+    },
+    {
+      "isolation": "serializable",
+      "shape": "hot",
+      "offered_rps": 2000,
+      "trials": 3,
+      "achieved_rps": 1968.8,
+      "p50_ms": 3.4,
+      "p95_ms": 109.4,
+      "p99_ms": 298.9,
+      "busy_pct": 11.47,
+      "error_pct": 0.0,
+      "retries_per_1k": 517.7,
+      "dropped_iterations": 3263,
+      "commit_to_statement_p95_ms": 935.2
+    }
+  ],
+  "runs": [
+    {
+      "run_name": "row-locks-uniform-100-t1",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444457775,
+      "measure_end_ms": 1796444487775,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.9,
+          "p95": 3,
+          "p99": 4.1,
+          "max": 17.2
+        },
+        "posted": {
+          "p50": 1.9,
+          "p95": 3,
+          "p99": 4.1,
+          "max": 17.2
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 29.8,
+        "p95": 58.7,
+        "p99": 60.2,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-100-t2",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444504603,
+      "measure_end_ms": 1796444534603,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.9,
+          "p95": 3.1,
+          "p99": 4.1,
+          "max": 18.1
+        },
+        "posted": {
+          "p50": 1.9,
+          "p95": 3.1,
+          "p99": 4.1,
+          "max": 18.1
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 29.8,
+        "p95": 58.6,
+        "p99": 60.3,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-100-t3",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444551254,
+      "measure_end_ms": 1796444581254,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2,
+          "p95": 3.1,
+          "p99": 3.9,
+          "max": 17.9
+        },
+        "posted": {
+          "p50": 2,
+          "p95": 3.1,
+          "p99": 3.9,
+          "max": 17.9
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 29.8,
+        "p95": 58.5,
+        "p99": 60.1,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-500-t1",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444597887,
+      "measure_end_ms": 1796444627887,
+      "requests": 15001,
+      "achieved_rps": 500.03333333333336,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.2,
+          "p95": 1.8,
+          "p99": 2.7,
+          "max": 34.2
+        },
+        "posted": {
+          "p50": 1.2,
+          "p95": 1.8,
+          "p99": 2.7,
+          "max": 34.2
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.1,
+        "p95": 12.5,
+        "p99": 13.7,
+        "lines": 30002
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-500-t2",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444644622,
+      "measure_end_ms": 1796444674622,
+      "requests": 15000,
+      "achieved_rps": 500,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.3,
+          "p95": 1.8,
+          "p99": 2.8,
+          "max": 41.4
+        },
+        "posted": {
+          "p50": 1.3,
+          "p95": 1.8,
+          "p99": 2.8,
+          "max": 41.4
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.1,
+        "p95": 12.7,
+        "p99": 13.8,
+        "lines": 30000
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-500-t3",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444691436,
+      "measure_end_ms": 1796444721436,
+      "requests": 15000,
+      "achieved_rps": 500,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.2,
+          "p95": 1.8,
+          "p99": 2.9,
+          "max": 31.2
+        },
+        "posted": {
+          "p50": 1.2,
+          "p95": 1.8,
+          "p99": 2.9,
+          "max": 31.2
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.2,
+        "p95": 12.6,
+        "p99": 14.2,
+        "lines": 30002
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-1000-t1",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444738208,
+      "measure_end_ms": 1796444768208,
+      "requests": 29990,
+      "achieved_rps": 999.6666666666666,
+      "dropped_iterations": 11,
+      "latency_ms": {
+        "all": {
+          "p50": 1.3,
+          "p95": 2.1,
+          "p99": 4.6,
+          "max": 70.2
+        },
+        "posted": {
+          "p50": 1.3,
+          "p95": 2.1,
+          "p99": 4.6,
+          "max": 70.2
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 29990,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.7,
+        "p95": 13.1,
+        "p99": 17.3,
+        "lines": 59980
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-1000-t2",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444785074,
+      "measure_end_ms": 1796444815074,
+      "requests": 30001,
+      "achieved_rps": 1000.0333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.4,
+          "p95": 2.1,
+          "p99": 4.4,
+          "max": 47.4
+        },
+        "posted": {
+          "p50": 1.4,
+          "p95": 2.1,
+          "p99": 4.4,
+          "max": 47.4
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 30001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.8,
+        "p95": 29.8,
+        "p99": 815.0,
+        "lines": 60002
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-1000-t3",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444831939,
+      "measure_end_ms": 1796444861939,
+      "requests": 29905,
+      "achieved_rps": 996.8333333333334,
+      "dropped_iterations": 96,
+      "latency_ms": {
+        "all": {
+          "p50": 1.4,
+          "p95": 2.3,
+          "p99": 6.8,
+          "max": 241.8
+        },
+        "posted": {
+          "p50": 1.4,
+          "p95": 2.3,
+          "p99": 6.8,
+          "max": 241.8
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 29905,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.7,
+        "p95": 13.2,
+        "p99": 23.7,
+        "lines": 59808
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-2000-t1",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444879017,
+      "measure_end_ms": 1796444909017,
+      "requests": 59628,
+      "achieved_rps": 1987.6,
+      "dropped_iterations": 414,
+      "latency_ms": {
+        "all": {
+          "p50": 2.1,
+          "p95": 4.4,
+          "p99": 19.9,
+          "max": 453.9
+        },
+        "posted": {
+          "p50": 2.1,
+          "p95": 4.4,
+          "p99": 19.9,
+          "max": 453.9
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 59628,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 14.0,
+        "p95": 32.4,
+        "p99": 80.9,
+        "lines": 119252
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-2000-t2",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444926157,
+      "measure_end_ms": 1796444956157,
+      "requests": 59940,
+      "achieved_rps": 1998,
+      "dropped_iterations": 76,
+      "latency_ms": {
+        "all": {
+          "p50": 2.1,
+          "p95": 4,
+          "p99": 10.8,
+          "max": 132.8
+        },
+        "posted": {
+          "p50": 2.1,
+          "p95": 4,
+          "p99": 10.8,
+          "max": 132.8
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 59940,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 13.6,
+        "p95": 24.1,
+        "p99": 89.4,
+        "lines": 119878
+      }
+    },
+    {
+      "run_name": "row-locks-uniform-2000-t3",
+      "label": "row-locks",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796444973679,
+      "measure_end_ms": 1796445003679,
+      "requests": 59591,
+      "achieved_rps": 1986.3666666666666,
+      "dropped_iterations": 425,
+      "latency_ms": {
+        "all": {
+          "p50": 2.1,
+          "p95": 4.1,
+          "p99": 20.6,
+          "max": 433.5
+        },
+        "posted": {
+          "p50": 2.1,
+          "p95": 4.1,
+          "p99": 20.6,
+          "max": 433.5
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 59591,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 13.6,
+        "p95": 30.5,
+        "p99": 98.7,
+        "lines": 119180
+      }
+    },
+    {
+      "run_name": "row-locks-hot-100-t1",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445020968,
+      "measure_end_ms": 1796445050968,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2,
+          "p95": 3.6,
+          "p99": 6.2,
+          "max": 156.1
+        },
+        "posted": {
+          "p50": 2,
+          "p95": 3.6,
+          "p99": 6.2,
+          "max": 156.1
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 29.8,
+        "p95": 59.5,
+        "p99": 63.5,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "row-locks-hot-100-t2",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445067863,
+      "measure_end_ms": 1796445097863,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2,
+          "p95": 3.7,
+          "p99": 5.4,
+          "max": 35.4
+        },
+        "posted": {
+          "p50": 2,
+          "p95": 3.7,
+          "p99": 5.4,
+          "max": 35.4
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 29.7,
+        "p95": 59.1,
+        "p99": 61.1,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "row-locks-hot-100-t3",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445114877,
+      "measure_end_ms": 1796445144877,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2.1,
+          "p95": 3.6,
+          "p99": 5,
+          "max": 38.3
+        },
+        "posted": {
+          "p50": 2.1,
+          "p95": 3.6,
+          "p99": 5,
+          "max": 38.3
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 29.8,
+        "p95": 58.8,
+        "p99": 61.1,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "row-locks-hot-500-t1",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445161921,
+      "measure_end_ms": 1796445191921,
+      "requests": 15001,
+      "achieved_rps": 500.03333333333336,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.3,
+          "p95": 1.9,
+          "p99": 3.7,
+          "max": 89.1
+        },
+        "posted": {
+          "p50": 1.3,
+          "p95": 1.9,
+          "p99": 3.7,
+          "max": 89.1
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.4,
+        "p95": 14.1,
+        "p99": 782.6,
+        "lines": 29996
+      }
+    },
+    {
+      "run_name": "row-locks-hot-500-t2",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445209075,
+      "measure_end_ms": 1796445239075,
+      "requests": 15001,
+      "achieved_rps": 500.03333333333336,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.3,
+          "p95": 1.8,
+          "p99": 2.8,
+          "max": 13.9
+        },
+        "posted": {
+          "p50": 1.3,
+          "p95": 1.8,
+          "p99": 2.8,
+          "max": 13.9
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.2,
+        "p95": 397.9,
+        "p99": 908.7,
+        "lines": 29994
+      }
+    },
+    {
+      "run_name": "row-locks-hot-500-t3",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445256064,
+      "measure_end_ms": 1796445286064,
+      "requests": 15000,
+      "achieved_rps": 500,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.3,
+          "p95": 1.8,
+          "p99": 3,
+          "max": 48.4
+        },
+        "posted": {
+          "p50": 1.3,
+          "p95": 1.8,
+          "p99": 3,
+          "max": 48.4
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 10.2,
+        "p95": 13.7,
+        "p99": 795.8,
+        "lines": 30002
+      }
+    },
+    {
+      "run_name": "row-locks-hot-1000-t1",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445303051,
+      "measure_end_ms": 1796445333051,
+      "requests": 29961,
+      "achieved_rps": 998.7,
+      "dropped_iterations": 40,
+      "latency_ms": {
+        "all": {
+          "p50": 1.4,
+          "p95": 2.7,
+          "p99": 14.3,
+          "max": 191.1
+        },
+        "posted": {
+          "p50": 1.4,
+          "p95": 2.7,
+          "p99": 14.3,
+          "max": 191.1
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 29961,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 11.4,
+        "p95": 843.8,
+        "p99": 1008.6,
+        "lines": 59920
+      }
+    },
+    {
+      "run_name": "row-locks-hot-1000-t2",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445350179,
+      "measure_end_ms": 1796445380179,
+      "requests": 29879,
+      "achieved_rps": 995.9666666666667,
+      "dropped_iterations": 165,
+      "latency_ms": {
+        "all": {
+          "p50": 1.6,
+          "p95": 4.6,
+          "p99": 58.3,
+          "max": 342.1
+        },
+        "posted": {
+          "p50": 1.6,
+          "p95": 4.6,
+          "p99": 58.3,
+          "max": 342.1
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 29879,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 11.5,
+        "p95": 784.9,
+        "p99": 1061.8,
+        "lines": 59758
+      }
+    },
+    {
+      "run_name": "row-locks-hot-1000-t3",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445397551,
+      "measure_end_ms": 1796445427551,
+      "requests": 29777,
+      "achieved_rps": 992.5666666666667,
+      "dropped_iterations": 224,
+      "latency_ms": {
+        "all": {
+          "p50": 1.8,
+          "p95": 11.4,
+          "p99": 121.3,
+          "max": 550.4
+        },
+        "posted": {
+          "p50": 1.8,
+          "p95": 11.4,
+          "p99": 121.3,
+          "max": 550.4
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 29777,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 12.4,
+        "p95": 801.4,
+        "p99": 998.9,
+        "lines": 59554
+      }
+    },
+    {
+      "run_name": "row-locks-hot-2000-t1",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445445125,
+      "measure_end_ms": 1796445475125,
+      "requests": 59080,
+      "achieved_rps": 1969.3333333333333,
+      "dropped_iterations": 2035,
+      "latency_ms": {
+        "all": {
+          "p50": 20.1,
+          "p95": 204.8,
+          "p99": 375.9,
+          "max": 1079.7
+        },
+        "posted": {
+          "p50": 20.1,
+          "p95": 204.8,
+          "p99": 375.9,
+          "max": 1079.7
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 59080,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 1344.6,
+        "p95": 2495.0,
+        "p99": 2787.4,
+        "lines": 118050
+      }
+    },
+    {
+      "run_name": "row-locks-hot-2000-t2",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445493335,
+      "measure_end_ms": 1796445523335,
+      "requests": 55039,
+      "achieved_rps": 1834.6333333333334,
+      "dropped_iterations": 7500,
+      "latency_ms": {
+        "all": {
+          "p50": 78.4,
+          "p95": 373,
+          "p99": 625.2,
+          "max": 1336.9
+        },
+        "posted": {
+          "p50": 78.4,
+          "p95": 373,
+          "p99": 625.2,
+          "max": 1336.9
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 55039,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 736.9,
+        "p95": 1903.3,
+        "p99": 2149.4,
+        "lines": 110070
+      }
+    },
+    {
+      "run_name": "row-locks-hot-2000-t3",
+      "label": "row-locks",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445541677,
+      "measure_end_ms": 1796445571677,
+      "requests": 58123,
+      "achieved_rps": 1937.4333333333334,
+      "dropped_iterations": 4855,
+      "latency_ms": {
+        "all": {
+          "p50": 63.7,
+          "p95": 314.2,
+          "p99": 466.2,
+          "max": 1066
+        },
+        "posted": {
+          "p50": 63.7,
+          "p95": 314.2,
+          "p99": 466.2,
+          "max": 1066
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 58123,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "row-locks",
+      "server_retries": {},
+      "commit_to_statement_ms": {
+        "p50": 429.5,
+        "p95": 1246.0,
+        "p99": 1443.6,
+        "lines": 116244
+      }
+    },
+    {
+      "run_name": "serializable-uniform-100-t1",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445606526,
+      "measure_end_ms": 1796445636526,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2.1,
+          "p95": 3.4,
+          "p99": 4.6,
+          "max": 15.9
+        },
+        "posted": {
+          "p50": 2.1,
+          "p95": 3.4,
+          "p99": 4.6,
+          "max": 15.9
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 1
+      },
+      "commit_to_statement_ms": {
+        "p50": 29.9,
+        "p95": 58.7,
+        "p99": 60.4,
+        "lines": 6000
+      }
+    },
+    {
+      "run_name": "serializable-uniform-100-t2",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445655509,
+      "measure_end_ms": 1796445685509,
+      "requests": 3000,
+      "achieved_rps": 100,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2,
+          "p95": 3.3,
+          "p99": 4.7,
+          "max": 9.8
+        },
+        "posted": {
+          "p50": 2,
+          "p95": 3.3,
+          "p99": 4.7,
+          "max": 9.8
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 0
+      },
+      "commit_to_statement_ms": {
+        "p50": 29.2,
+        "p95": 58.0,
+        "p99": 59.9,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "serializable-uniform-100-t3",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445703945,
+      "measure_end_ms": 1796445733945,
+      "requests": 3000,
+      "achieved_rps": 100,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2,
+          "p95": 3.3,
+          "p99": 4.2,
+          "max": 12.7
+        },
+        "posted": {
+          "p50": 2,
+          "p95": 3.3,
+          "p99": 4.2,
+          "max": 12.7
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 0
+      },
+      "commit_to_statement_ms": {
+        "p50": 29.3,
+        "p95": 57.9,
+        "p99": 59.7,
+        "lines": 6000
+      }
+    },
+    {
+      "run_name": "serializable-uniform-500-t1",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445752568,
+      "measure_end_ms": 1796445782568,
+      "requests": 15001,
+      "achieved_rps": 500.03333333333336,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.6,
+          "p95": 2.3,
+          "p99": 4.4,
+          "max": 41.8
+        },
+        "posted": {
+          "p50": 1.6,
+          "p95": 2.3,
+          "p99": 4.4,
+          "max": 41.8
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 14
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.5,
+        "p95": 13.1,
+        "p99": 14.9,
+        "lines": 29998
+      }
+    },
+    {
+      "run_name": "serializable-uniform-500-t2",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445801466,
+      "measure_end_ms": 1796445831466,
+      "requests": 15000,
+      "achieved_rps": 500,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.5,
+          "p95": 2,
+          "p99": 2.9,
+          "max": 50.8
+        },
+        "posted": {
+          "p50": 1.5,
+          "p95": 2,
+          "p99": 2.9,
+          "max": 50.8
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 16
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.3,
+        "p95": 12.7,
+        "p99": 13.7,
+        "lines": 30000
+      }
+    },
+    {
+      "run_name": "serializable-uniform-500-t3",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445850374,
+      "measure_end_ms": 1796445880374,
+      "requests": 15000,
+      "achieved_rps": 500,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.5,
+          "p95": 2,
+          "p99": 3,
+          "max": 36
+        },
+        "posted": {
+          "p50": 1.5,
+          "p95": 2,
+          "p99": 3,
+          "max": 36
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 15000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 11
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.2,
+        "p95": 12.7,
+        "p99": 13.8,
+        "lines": 30002
+      }
+    },
+    {
+      "run_name": "serializable-uniform-1000-t1",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445899232,
+      "measure_end_ms": 1796445929232,
+      "requests": 30000,
+      "achieved_rps": 1000,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.5,
+          "p95": 2.3,
+          "p99": 7.4,
+          "max": 52.7
+        },
+        "posted": {
+          "p50": 1.5,
+          "p95": 2.3,
+          "p99": 7.4,
+          "max": 52.7
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 30000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 221
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.7,
+        "p95": 13.0,
+        "p99": 14.9,
+        "lines": 60000
+      }
+    },
+    {
+      "run_name": "serializable-uniform-1000-t2",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445947786,
+      "measure_end_ms": 1796445977786,
+      "requests": 30001,
+      "achieved_rps": 1000.0333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.6,
+          "p95": 2.6,
+          "p99": 11.1,
+          "max": 110.4
+        },
+        "posted": {
+          "p50": 1.6,
+          "p95": 2.6,
+          "p99": 11.1,
+          "max": 110.4
+        },
+        "busy": {
+          "p50": 42.7,
+          "p95": 42.7,
+          "p99": 42.7,
+          "max": 42.7
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 30000,
+        "rejected": 0,
+        "busy": 1,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 272
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.8,
+        "p95": 13.2,
+        "p99": 16.5,
+        "lines": 59998
+      }
+    },
+    {
+      "run_name": "serializable-uniform-1000-t3",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796445996762,
+      "measure_end_ms": 1796446026762,
+      "requests": 30000,
+      "achieved_rps": 1000,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.5,
+          "p95": 2.4,
+          "p99": 11.5,
+          "max": 77
+        },
+        "posted": {
+          "p50": 1.5,
+          "p95": 2.4,
+          "p99": 11.5,
+          "max": 77
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 30000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 240
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.8,
+        "p95": 13.1,
+        "p99": 18.6,
+        "lines": 60002
+      }
+    },
+    {
+      "run_name": "serializable-uniform-2000-t1",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446045623,
+      "measure_end_ms": 1796446075623,
+      "requests": 59434,
+      "achieved_rps": 1981.1333333333334,
+      "dropped_iterations": 600,
+      "latency_ms": {
+        "all": {
+          "p50": 2.4,
+          "p95": 27.6,
+          "p99": 83.2,
+          "max": 494.2
+        },
+        "posted": {
+          "p50": 2.4,
+          "p95": 27.5,
+          "p99": 83.2,
+          "max": 494.2
+        },
+        "busy": {
+          "p50": 70.8,
+          "p95": 147.3,
+          "p99": 173.5,
+          "max": 180
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 59423,
+        "rejected": 0,
+        "busy": 11,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 3414
+      },
+      "commit_to_statement_ms": {
+        "p50": 14.7,
+        "p95": 160.4,
+        "p99": 378.3,
+        "lines": 118842
+      }
+    },
+    {
+      "run_name": "serializable-uniform-2000-t2",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446094970,
+      "measure_end_ms": 1796446124970,
+      "requests": 59602,
+      "achieved_rps": 1986.7333333333333,
+      "dropped_iterations": 425,
+      "latency_ms": {
+        "all": {
+          "p50": 2.5,
+          "p95": 21.9,
+          "p99": 59.7,
+          "max": 600.2
+        },
+        "posted": {
+          "p50": 2.5,
+          "p95": 21.8,
+          "p99": 59,
+          "max": 600.2
+        },
+        "busy": {
+          "p50": 70.4,
+          "p95": 158,
+          "p99": 184.5,
+          "max": 191.1
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 59590,
+        "rejected": 0,
+        "busy": 12,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 3550
+      },
+      "commit_to_statement_ms": {
+        "p50": 15.8,
+        "p95": 1371.3,
+        "p99": 1682.3,
+        "lines": 119138
+      }
+    },
+    {
+      "run_name": "serializable-uniform-2000-t3",
+      "label": "serializable",
+      "shape": "uniform",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446144041,
+      "measure_end_ms": 1796446174041,
+      "requests": 59307,
+      "achieved_rps": 1976.9,
+      "dropped_iterations": 726,
+      "latency_ms": {
+        "all": {
+          "p50": 2.5,
+          "p95": 33,
+          "p99": 199.4,
+          "max": 712.3
+        },
+        "posted": {
+          "p50": 2.5,
+          "p95": 32.8,
+          "p99": 198.6,
+          "max": 712.3
+        },
+        "busy": {
+          "p50": 80.3,
+          "p95": 518.4,
+          "p99": 640.7,
+          "max": 671.2
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 59288,
+        "rejected": 0,
+        "busy": 19,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 3680
+      },
+      "commit_to_statement_ms": {
+        "p50": 17.4,
+        "p95": 1153.2,
+        "p99": 1400.3,
+        "lines": 118570
+      }
+    },
+    {
+      "run_name": "serializable-hot-100-t1",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446193570,
+      "measure_end_ms": 1796446223570,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2,
+          "p95": 3.4,
+          "p99": 4.7,
+          "max": 15.3
+        },
+        "posted": {
+          "p50": 2,
+          "p95": 3.4,
+          "p99": 4.7,
+          "max": 15.3
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 0
+      },
+      "commit_to_statement_ms": {
+        "p50": 29.3,
+        "p95": 58.0,
+        "p99": 59.6,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "serializable-hot-100-t2",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446242645,
+      "measure_end_ms": 1796446272645,
+      "requests": 3000,
+      "achieved_rps": 100,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2.1,
+          "p95": 3.5,
+          "p99": 4.9,
+          "max": 35.3
+        },
+        "posted": {
+          "p50": 2.1,
+          "p95": 3.5,
+          "p99": 4.9,
+          "max": 35.3
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3000,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 1
+      },
+      "commit_to_statement_ms": {
+        "p50": 30.6,
+        "p95": 59.6,
+        "p99": 754.5,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "serializable-hot-100-t3",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 100,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446291713,
+      "measure_end_ms": 1796446321713,
+      "requests": 3001,
+      "achieved_rps": 100.03333333333333,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 2.1,
+          "p95": 3.5,
+          "p99": 4.9,
+          "max": 32.9
+        },
+        "posted": {
+          "p50": 2.1,
+          "p95": 3.5,
+          "p99": 4.9,
+          "max": 32.9
+        },
+        "busy": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 3001,
+        "rejected": 0,
+        "busy": 0,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 1
+      },
+      "commit_to_statement_ms": {
+        "p50": 29.8,
+        "p95": 58.2,
+        "p99": 59.8,
+        "lines": 6002
+      }
+    },
+    {
+      "run_name": "serializable-hot-500-t1",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446340578,
+      "measure_end_ms": 1796446370578,
+      "requests": 15000,
+      "achieved_rps": 500,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.4,
+          "p95": 2.1,
+          "p99": 4.5,
+          "max": 101.2
+        },
+        "posted": {
+          "p50": 1.4,
+          "p95": 2.1,
+          "p99": 4.5,
+          "max": 101.2
+        },
+        "busy": {
+          "p50": 32.4,
+          "p95": 32.4,
+          "p99": 32.4,
+          "max": 32.4
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 14999,
+        "rejected": 0,
+        "busy": 1,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 95
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.3,
+        "p95": 13.1,
+        "p99": 85.2,
+        "lines": 30002
+      }
+    },
+    {
+      "run_name": "serializable-hot-500-t2",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446389708,
+      "measure_end_ms": 1796446419708,
+      "requests": 15000,
+      "achieved_rps": 500,
+      "dropped_iterations": 0,
+      "latency_ms": {
+        "all": {
+          "p50": 1.5,
+          "p95": 2.1,
+          "p99": 4.9,
+          "max": 120.6
+        },
+        "posted": {
+          "p50": 1.5,
+          "p95": 2.1,
+          "p99": 4.9,
+          "max": 120.6
+        },
+        "busy": {
+          "p50": 34.9,
+          "p95": 54.5,
+          "p99": 56.3,
+          "max": 56.7
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 14998,
+        "rejected": 0,
+        "busy": 2,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 122
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.7,
+        "p95": 399.8,
+        "p99": 923.2,
+        "lines": 29998
+      }
+    },
+    {
+      "run_name": "serializable-hot-500-t3",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 500,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446439025,
+      "measure_end_ms": 1796446469025,
+      "requests": 14985,
+      "achieved_rps": 499.5,
+      "dropped_iterations": 16,
+      "latency_ms": {
+        "all": {
+          "p50": 1.5,
+          "p95": 2.4,
+          "p99": 30.6,
+          "max": 221.3
+        },
+        "posted": {
+          "p50": 1.5,
+          "p95": 2.4,
+          "p99": 28.8,
+          "max": 221.3
+        },
+        "busy": {
+          "p50": 102.6,
+          "p95": 183.9,
+          "p99": 198.5,
+          "max": 202.1
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 14980,
+        "rejected": 0,
+        "busy": 5,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 178
+      },
+      "commit_to_statement_ms": {
+        "p50": 10.6,
+        "p95": 15.1,
+        "p99": 785.8,
+        "lines": 29958
+      }
+    },
+    {
+      "run_name": "serializable-hot-1000-t1",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446488147,
+      "measure_end_ms": 1796446518147,
+      "requests": 29866,
+      "achieved_rps": 995.5333333333333,
+      "dropped_iterations": 201,
+      "latency_ms": {
+        "all": {
+          "p50": 1.7,
+          "p95": 25.3,
+          "p99": 88.1,
+          "max": 404.2
+        },
+        "posted": {
+          "p50": 1.7,
+          "p95": 20.3,
+          "p99": 80.2,
+          "max": 365.3
+        },
+        "busy": {
+          "p50": 68.9,
+          "p95": 169.1,
+          "p99": 359,
+          "max": 404.2
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 29635,
+        "rejected": 0,
+        "busy": 231,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 3049
+      },
+      "commit_to_statement_ms": {
+        "p50": 11.4,
+        "p95": 585.4,
+        "p99": 955.5,
+        "lines": 59270
+      }
+    },
+    {
+      "run_name": "serializable-hot-1000-t2",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446537654,
+      "measure_end_ms": 1796446567654,
+      "requests": 29956,
+      "achieved_rps": 998.5333333333333,
+      "dropped_iterations": 45,
+      "latency_ms": {
+        "all": {
+          "p50": 1.7,
+          "p95": 24.4,
+          "p99": 74.8,
+          "max": 208.7
+        },
+        "posted": {
+          "p50": 1.7,
+          "p95": 19.7,
+          "p99": 62.3,
+          "max": 208.7
+        },
+        "busy": {
+          "p50": 64,
+          "p95": 109.3,
+          "p99": 135,
+          "max": 193.1
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 29712,
+        "rejected": 0,
+        "busy": 244,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 3134
+      },
+      "commit_to_statement_ms": {
+        "p50": 11.5,
+        "p95": 637.2,
+        "p99": 966.2,
+        "lines": 59414
+      }
+    },
+    {
+      "run_name": "serializable-hot-1000-t3",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 1000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446587597,
+      "measure_end_ms": 1796446617597,
+      "requests": 29921,
+      "achieved_rps": 997.3666666666667,
+      "dropped_iterations": 80,
+      "latency_ms": {
+        "all": {
+          "p50": 1.7,
+          "p95": 22.9,
+          "p99": 77.6,
+          "max": 296.8
+        },
+        "posted": {
+          "p50": 1.7,
+          "p95": 16.8,
+          "p99": 60.6,
+          "max": 245.6
+        },
+        "busy": {
+          "p50": 65.8,
+          "p95": 121.3,
+          "p99": 250.7,
+          "max": 296.8
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 29677,
+        "rejected": 0,
+        "busy": 244,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 2899
+      },
+      "commit_to_statement_ms": {
+        "p50": 12.1,
+        "p95": 882.0,
+        "p99": 1023.8,
+        "lines": 59356
+      }
+    },
+    {
+      "run_name": "serializable-hot-2000-t1",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446637400,
+      "measure_end_ms": 1796446667400,
+      "requests": 59063,
+      "achieved_rps": 1968.7666666666667,
+      "dropped_iterations": 1433,
+      "latency_ms": {
+        "all": {
+          "p50": 3.4,
+          "p95": 109.4,
+          "p99": 298.9,
+          "max": 805.9
+        },
+        "posted": {
+          "p50": 3.1,
+          "p95": 86.5,
+          "p99": 251.6,
+          "max": 757.3
+        },
+        "busy": {
+          "p50": 77.2,
+          "p95": 236.6,
+          "p99": 490.6,
+          "max": 805.9
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 52480,
+        "rejected": 0,
+        "busy": 6583,
+        "error": 0
+      },
+      "trial": 1,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 30206
+      },
+      "commit_to_statement_ms": {
+        "p50": 15.8,
+        "p95": 979.3,
+        "p99": 1065.5,
+        "lines": 104934
+      }
+    },
+    {
+      "run_name": "serializable-hot-2000-t2",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446687342,
+      "measure_end_ms": 1796446717342,
+      "requests": 59685,
+      "achieved_rps": 1989.5,
+      "dropped_iterations": 413,
+      "latency_ms": {
+        "all": {
+          "p50": 3.2,
+          "p95": 89.7,
+          "p99": 121.8,
+          "max": 404
+        },
+        "posted": {
+          "p50": 3,
+          "p95": 50.7,
+          "p99": 106.1,
+          "max": 388.8
+        },
+        "busy": {
+          "p50": 71.5,
+          "p95": 120.9,
+          "p99": 194.5,
+          "max": 404
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 53017,
+        "rejected": 0,
+        "busy": 6668,
+        "error": 0
+      },
+      "trial": 2,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 30370
+      },
+      "commit_to_statement_ms": {
+        "p50": 15.1,
+        "p95": 935.2,
+        "p99": 1091.5,
+        "lines": 106018
+      }
+    },
+    {
+      "run_name": "serializable-hot-2000-t3",
+      "label": "serializable",
+      "shape": "hot",
+      "hot_share": 0.3,
+      "rate": 2000,
+      "warmup_s": 15,
+      "duration_s": 30,
+      "measure_start_ms": 1796446737220,
+      "measure_end_ms": 1796446767220,
+      "requests": 58787,
+      "achieved_rps": 1959.5666666666666,
+      "dropped_iterations": 1417,
+      "latency_ms": {
+        "all": {
+          "p50": 4,
+          "p95": 165.3,
+          "p99": 363.7,
+          "max": 772.3
+        },
+        "posted": {
+          "p50": 3.4,
+          "p95": 135.8,
+          "p99": 319.7,
+          "max": 677.4
+        },
+        "busy": {
+          "p50": 79.7,
+          "p95": 337.1,
+          "p99": 526.5,
+          "max": 772.3
+        },
+        "error": {
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "status_counts": {
+        "posted": 51675,
+        "rejected": 0,
+        "busy": 7112,
+        "error": 0
+      },
+      "trial": 3,
+      "isolation": "serializable",
+      "server_retries": {
+        "serialization": 31332
+      },
+      "commit_to_statement_ms": {
+        "p50": 14.8,
+        "p95": 29.5,
+        "p99": 65.9,
+        "lines": 102888
+      }
+    }
+  ]
+}

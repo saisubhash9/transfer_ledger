@@ -1,0 +1,261 @@
+{
+  "kind": "chaos",
+  "pass": true,
+  "run": {
+    "run_id": "20261205T041759Z",
+    "date": "2026-12-05T04:20:07+00:00",
+    "transfers": 10000,
+    "rate": 100,
+    "accounts": 1000,
+    "funding_per_account": 150000,
+    "seed_transfers": 1000,
+    "relay_faults_fired": 3,
+    "consumer_faults_fired": 2,
+    "statements_db_outage_s": 31.2,
+    "ledger_db_restarts": 1,
+    "relay_failover_s": [
+      1.11,
+      0.53,
+      0.99
+    ],
+    "k6_exit_code": 0,
+    "k6_dropped_iterations": 0,
+    "drain_s": 14.3,
+    "timeline": [
+      {
+        "t": 0.0,
+        "event": "resetting the Compose stack"
+      },
+      {
+        "t": 10.6,
+        "event": "stack up; relay leader is relay-b"
+      },
+      {
+        "t": 10.6,
+        "event": "k6 started: 10000 transfers at 100/s over 1000 seeded accounts"
+      },
+      {
+        "t": 14.2,
+        "event": "load started"
+      },
+      {
+        "t": 24.3,
+        "event": "armed relay-after-ack on the leader, relay-b"
+      },
+      {
+        "t": 25.5,
+        "event": "relay-b halted in the crash window; relay-a took over in 1.11 s"
+      },
+      {
+        "t": 26.9,
+        "event": "relay-b restarted (Docker restart policy) and is now the standby"
+      },
+      {
+        "t": 34.4,
+        "event": "armed consumer-after-commit on statement-service"
+      },
+      {
+        "t": 34.4,
+        "event": "statement-service halted after a DB commit, before the offset commit"
+      },
+      {
+        "t": 36.8,
+        "event": "statement-service restarted"
+      },
+      {
+        "t": 44.5,
+        "event": "statements-db stopped"
+      },
+      {
+        "t": 54.4,
+        "event": "armed relay-after-ack on the leader, relay-a"
+      },
+      {
+        "t": 55.0,
+        "event": "relay-a halted in the crash window; relay-b took over in 0.53 s"
+      },
+      {
+        "t": 56.8,
+        "event": "relay-a restarted (Docker restart policy) and is now the standby"
+      },
+      {
+        "t": 64.4,
+        "event": "armed consumer-after-commit again (it fires once statements-db is back)"
+      },
+      {
+        "t": 75.7,
+        "event": "statements-db started again after 31.2 s"
+      },
+      {
+        "t": 79.5,
+        "event": "statement-service halted again after a DB commit"
+      },
+      {
+        "t": 84.5,
+        "event": "ledger-db restarted"
+      },
+      {
+        "t": 94.4,
+        "event": "armed relay-after-ack on the leader, relay-a"
+      },
+      {
+        "t": 95.5,
+        "event": "relay-a halted in the crash window; relay-b took over in 0.99 s"
+      },
+      {
+        "t": 96.8,
+        "event": "relay-a restarted (Docker restart policy) and is now the standby"
+      },
+      {
+        "t": 96.8,
+        "event": "waiting for k6 to finish"
+      },
+      {
+        "t": 113.3,
+        "event": "k6 finished with exit code 0"
+      },
+      {
+        "t": 127.8,
+        "event": "drained in 0 s, statements caught up in 14 s"
+      }
+    ],
+    "machine": {
+      "id": "m2-max",
+      "cpu": "Apple M2 Max",
+      "cores": 12,
+      "memory_gb": 32,
+      "os": "Darwin 25.6.0",
+      "docker_version": "29.10.1",
+      "docker_cpus": 12,
+      "docker_memory_gb": 7.7
+    },
+    "images": [
+      "apache/kafka:4.4.0",
+      "grafana/k6:2.4.0",
+      "postgres:17",
+      "transfer-ledger/ledger-service:dev",
+      "transfer-ledger/statement-service:dev"
+    ]
+  },
+  "load": {
+    "ops": 10000,
+    "by_kind": {
+      "single": 7363,
+      "resend": 1740,
+      "concurrent": 797,
+      "reuse": 100
+    },
+    "by_outcome": {
+      "201": 9446,
+      "422": 554
+    },
+    "http_requests": 12637,
+    "client_retries": 0,
+    "replayed_responses": 2537,
+    "status_counts": {
+      "201": 11860,
+      "409": 100,
+      "422": 677
+    }
+  },
+  "ledger": {
+    "transfers": 11000,
+    "posted": 10446,
+    "rejected": 554,
+    "journal_entries": 20892,
+    "outbox_rows": 10446
+  },
+  "kafka": {
+    "records": 10461,
+    "distinct_event_ids": 10446,
+    "republished": 15,
+    "dlt_records": 0
+  },
+  "statements": {
+    "inbox": 10446,
+    "lines": 20892,
+    "duplicate_applications": 0
+  },
+  "checks": [
+    {
+      "name": "check_sql",
+      "pass": true,
+      "detail": "0 violations"
+    },
+    {
+      "name": "all_ops_started",
+      "pass": true,
+      "detail": "10000 of 10000 logged, k6 dropped 0 iterations"
+    },
+    {
+      "name": "k6_completed",
+      "pass": true,
+      "detail": "k6 exit code 0"
+    },
+    {
+      "name": "every_op_has_one_transfer",
+      "pass": true,
+      "detail": "10000 known, 0 mismatched, 0 unexpected outcomes"
+    },
+    {
+      "name": "unknown_ops",
+      "pass": true,
+      "detail": "0 unknown, 0 with rows, 0 with multiple rows"
+    },
+    {
+      "name": "key_reuse_rejected",
+      "pass": true,
+      "detail": "100 reuses, 0 without 409, 0 missing or wrong stored amount"
+    },
+    {
+      "name": "nothing_else_posted",
+      "pass": true,
+      "detail": "0 unlogged non-seed transfers"
+    },
+    {
+      "name": "seed_complete",
+      "pass": true,
+      "detail": "1000 of 1000 seed transfers"
+    },
+    {
+      "name": "outbox_drained",
+      "pass": true,
+      "detail": "0 unpublished, 0 failed"
+    },
+    {
+      "name": "kafka_republished",
+      "pass": true,
+      "detail": "10461 records, 10446 distinct IDs, 15 republished"
+    },
+    {
+      "name": "kafka_complete",
+      "pass": true,
+      "detail": "10446 distinct IDs, 10446 outbox rows"
+    },
+    {
+      "name": "applied_once",
+      "pass": true,
+      "detail": "10446/10446 inbox/outbox, 20892/20892 lines/entries"
+    },
+    {
+      "name": "statement_lines_match",
+      "pass": true,
+      "detail": "0 missing in statements, 0 missing in ledger"
+    },
+    {
+      "name": "daily_totals_match",
+      "pass": true,
+      "detail": "0 of 1001 accounts differ"
+    },
+    {
+      "name": "dlt_empty",
+      "pass": true,
+      "detail": "0 DLT records"
+    },
+    {
+      "name": "faults_fired",
+      "pass": true,
+      "detail": "relay 3/3, consumer 2/2, outage s 31.2/30, restarts 1/1"
+    }
+  ]
+}
