@@ -49,3 +49,92 @@ services:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
       interval: 5s
       retries: 30
+
+  # ---- The applications (profile "apps"): make images, then docker compose --profile apps up -d ----
+
+  ledger-api:
+    profiles: [apps]
+    build: ./ledger-service
+    image: transfer-ledger/ledger-service:dev
+    ports: ["8080:8080"]
+    environment: &ledger-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://ledger-db:5432/ledger
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      LEDGER_POSTING_ISOLATION: ${LEDGER_POSTING_ISOLATION:-row-locks}
+      # Only the chaos run turns this on. It lets any caller crash the process.
+      LEDGER_FAULT_ADMIN_ENABLED: ${FAULT_ADMIN:-false}
+    depends_on:
+      ledger-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    restart: on-failure
+
+  # Two relays. A Postgres advisory lock picks the leader; the other waits to take over.
+  relay-a:
+    profiles: [apps]
+    image: transfer-ledger/ledger-service:dev
+    command: ["--spring.profiles.active=relay"]
+    ports: ["8082:8082"]
+    environment:
+      <<: *ledger-env
+      LEDGER_RELAY_NAME: relay-a
+    depends_on:
+      ledger-api: { condition: service_started }
+    restart: on-failure
+
+  relay-b:
+    profiles: [apps]
+    image: transfer-ledger/ledger-service:dev
+    command: ["--spring.profiles.active=relay"]
+    ports: ["8083:8082"]
+    environment:
+      <<: *ledger-env
+      LEDGER_RELAY_NAME: relay-b
+    depends_on:
+      ledger-api: { condition: service_started }
+    restart: on-failure
+
+  statement-service:
+    profiles: [apps]
+    build: ./statement-service
+    image: transfer-ledger/statement-service:dev
+    ports: ["8081:8081"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://statements-db:5432/statements
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      STATEMENTS_FAULT_ADMIN_ENABLED: ${FAULT_ADMIN:-false}
+    depends_on:
+      statements-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    restart: on-failure
+
+  # ---- Load generator (profile "tools"): docker compose run --rm k6 run /bench/k6/<script>.js ----
+
+  k6:
+    profiles: [tools]
+    image: grafana/k6:2.4.0
+    volumes: ["./bench:/bench"]
+    environment:
+      BASE_URL: http://ledger-api:8080
+
+  # ---- Monitoring (profile "observability"): Prometheus on :9090, Grafana on :3000 ----
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.16.0
+    ports: ["9090:9090"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:13.3.2
+    ports: ["3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/transfer-ledger.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
