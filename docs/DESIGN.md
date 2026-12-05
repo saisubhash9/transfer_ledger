@@ -162,11 +162,14 @@ loop:
   rows = SELECT id, event_id, aggregate_id, payload FROM outbox
            WHERE published_at IS NULL AND failed_at IS NULL ORDER BY id LIMIT 100   -- no transaction held
   send all (producer: acks=all, enable.idempotence=true, max.in.flight=5, max.block.ms=5s, delivery.timeout.ms=30s)
+    (stop sending the rest of the batch at the first retriable failure: the broker is unreachable)
   for each send result:
-    ok     → acked += id
-    failed → UPDATE outbox SET attempts = attempts + 1,
-               failed_at = CASE WHEN attempts + 1 >= 10 THEN now() END WHERE id = :id
-  UPDATE outbox SET published_at = now() WHERE id = ANY(:acked)          -- one short transaction
+    ok                 → acked += id
+    retriable failure  → nothing counted (an outage is not the row's fault); back off
+    permanent failure  → UPDATE outbox SET attempts = attempts + 1, last_error = …,
+                           failed_at = CASE WHEN attempts + 1 >= 10 THEN now() END WHERE id = :id
+  [fault hook relay-after-ack fires here]
+  UPDATE outbox SET published_at = now() WHERE id IN (:acked)            -- one short autocommit
   sleep 50 ms if the batch was empty; back off exponentially while Kafka is unreachable
 ```
 
@@ -180,7 +183,7 @@ loop:
 
 ## 6. statement-service (consumer)
 
-- **Listener setup:** a synchronous record listener, `enable.auto.commit=false`, `AckMode.RECORD`. Values are read through `ErrorHandlingDeserializer`, so a malformed record reaches the error handler instead of stalling `poll()`.
+- **Listener setup:** a synchronous record listener, `enable.auto.commit=false`, `AckMode.RECORD`. Values are read with a plain `StringDeserializer`, which cannot fail, and parsed in the listener. So a malformed record always reaches the error handler instead of stalling `poll()`. (This replaces `ErrorHandlingDeserializer`, which solves the same problem with more configuration.)
 - **Per record, one DB transaction:**
 
   ```
@@ -195,8 +198,8 @@ loop:
   - After the DB commit but before the offset commit: the record is redelivered and the inbox skips it.
 - **Two kinds of error.**
   - **Transient** (DB unreachable, timeouts): retried with exponential backoff and no limit. The offset does not move, and the consumer pauses instead of skipping.
-  - **Permanent** (deserialization, schema or validation failure): sent to `ledger.transfer-posted.v1.DLT` only after the DLT send is confirmed, then skipped. A non-empty DLT is drift. `make replay-dlt` re-applies records after a fix, keeping their `event_id`.
-- **Ordering.** Lines are keyed by `entry_id`. One account's entry ids increase in commit order, because its row lock serializes posting. Counters add up the same in any order. While lag is non-zero, a statement can briefly miss an earlier entry, so it is eventually consistent. `GET /accounts/{id}/statement` returns lines by `entry_id` and the time of the newest applied event. Strict per-account order would need per-account events keyed by account id.
+  - **Permanent** (deserialization, schema or validation failure): sent to `ledger.transfer-posted.v1.DLT` only after the DLT send is confirmed, then skipped. A non-empty DLT is drift. A replay tool (re-publish DLT records after a fix, keeping their `event_id`) is a follow-up.
+- **Ordering.** Lines are keyed by `entry_id`. One account's entry ids increase in commit order, because its row lock serializes posting. Counters add up the same in any order. While lag is non-zero, a statement can briefly miss an earlier entry, so it is eventually consistent. `GET /accounts/{id}/statement?afterEntryId=&limit=` returns lines by `entry_id` (keyset pagination) and `asOf`, the time of the newest applied event. `GET /accounts/{id}/daily-totals` returns the counters. Strict per-account order would need per-account events keyed by account id.
 - **Rebuild.** Truncate `inbox`, `statement_lines` and `daily_totals` together, then reset the consumer group's offsets to the beginning.
 
 ## 7. Failure matrix
@@ -209,20 +212,21 @@ loop:
 | F4 | Invalid input, or an unknown account | 400 or 404. Key not consumed. A later valid request with that key posts | `IdempotencyIT.invalidRequestsDoNotConsumeTheKey` |
 | F5 | Crash inside the posting transaction | Full rollback. The retry posts | `PostingIT.failureMidTransactionLeavesNothing` |
 | F6 | Concurrent transfers sharing an account (A→B, B→A, A→C) | No deadlock | `PostingIT.sharedAccountsDoNotDeadlock`, `LockOrderIT` (forced interleaving) |
-| F7 | Relay dies after the Kafka ack, before marking | Republished with the same `event_id`. The inbox skips it | `OutboxCrashIT` (one-shot hook) |
+| F7 | Relay dies after the Kafka ack, before marking | Republished with the same `event_id`. The inbox skips it | `OutboxCrashIT`, `scripts/relay-crash-demo.sh` |
 | F8 | Kafka unavailable | Transfers still commit. The relay backs off, then drains | `OutboxIT.brokerDownThenUp` |
-| F9 | A row Kafka always rejects | Quarantined after 10 tries. The rows behind it keep flowing | `OutboxIT.poisonRowQuarantined` |
-| F10 | Consumer dies after the DB commit, before the offset commit | Redelivered, skipped by the inbox | `InboxCrashIT.afterDbCommit` |
-| F11 | Consumer dies before the DB commit | Redelivered, applied once | `InboxCrashIT.beforeDbCommit` |
-| F12 | statements-db down for 30 s | Consumer pauses and retries. Nothing goes to the DLT | `ConsumerIT.transientDbOutage` |
-| F13 | Malformed record | DLT after the confirmed send. The partition keeps flowing | `DeadLetterIT` |
+| F9 | A row Kafka always rejects | Quarantined after 10 tries. The rows behind it keep flowing | `OutboxIT.poisonRowIsQuarantinedAndLaterRowsFlow` |
+| F10 | Consumer dies after the DB commit, before the offset commit | Redelivered, skipped by the inbox | `InboxIT.crashAfterDbCommitIsSkippedOnRedelivery` |
+| F11 | Consumer dies before the DB commit | Redelivered, applied once | `InboxIT.crashBeforeDbCommitIsAppliedOnce` |
+| F12 | statements-db down for 30 s | Consumer pauses and retries. Nothing goes to the DLT | `ConsumerIT.transientDatabaseErrorIsRetriedNotDeadLettered` (a lock outage); the 30 s stop is in the chaos run |
+| F13 | Malformed record | DLT after the confirmed send. The partition keeps flowing | `DeadLetterIT.unusableRecordsGoToTheDltAndThePartitionKeepsFlowing` |
 | F14 | ledger-db restarts mid-load | In-flight transactions abort. Clients retry with the same key | chaos run |
 
-**Fault hooks** are one-shot and count when they fire, so a run can prove it exercised each window:
-- `FAULT=relay-after-ack:3` halts the relay JVM (`Runtime.halt`) on its 1st, 2nd and 3rd batch after the acks, before the mark.
-- `FAULT=consumer-after-commit:2` does the same for the consumer, after the DB commit and before the offset commit.
+**Fault hooks** are one-shot and count when they fire (`ledger.faults.fired`, `statements.faults.fired`), so a run can prove it exercised each window:
+- `--ledger.fault=relay-after-ack` (or `LEDGER_FAULT=relay-after-ack`) halts the relay JVM with `Runtime.halt(137)` after the Kafka acks of its first batch, before the mark. The count lives in memory, so it fires once per process; a chaos run restarts the relay without it.
+- `--statements.fault=consumer-after-commit` does the same for the consumer, after the DB commit and before the offset commit. `consumer-before-commit` fires inside the DB transaction.
+- In tests the action is `throw` instead of `halt`, and each test arms the hook it needs.
 
-The hooks are off unless set, and they are only built into the `chaos` profile.
+The hooks are off unless set.
 
 ## 8. Measurement
 
@@ -296,7 +300,7 @@ Two separate runs, because latency measured during deliberate crashes isn't a la
 2. **Retries.** They restart the whole transaction from step 1. Retrying inside the failed transaction would hit 25P02.
 3. **Invalid requests** are validated before the transaction and never consume a key. The rejection semantics are stated.
 4. **The relay no longer holds a transaction across Kafka sends.** It marks only acked rows, quarantines rows that keep failing, and runs as its own process.
-5. **Consumer settings.** `AckMode.RECORD`, `ErrorHandlingDeserializer`, and transient errors retried without limit. Only permanent errors reach the DLT, and a non-empty DLT counts as drift.
+5. **Consumer settings.** `AckMode.RECORD`, a deserializer that cannot fail, and transient errors retried without limit. Only permanent errors reach the DLT, and a non-empty DLT counts as drift.
 6. **Dropped the "inbox off" demo.** The `entry_id` primary key made it roll back instead of inflating totals. The headline is now republications measured from Kafka against duplicate applications.
 7. **Benchmark.**
    - The correctness and latency runs are separate.
@@ -314,3 +318,13 @@ Two separate runs, because latency measured during deliberate crashes isn't a la
 1. **The transfer row is inserted with its final status.** The outcome is decided under the account locks, before the insert, so no row in `transfers` or `journal_entries` is ever updated. A trigger rejects any `UPDATE` or `DELETE` on both tables.
 2. **Statement timeouts are retried too.** A mutation test (revision-1 lock order put back on purpose) showed that under heavy contention `statement_timeout` fires before `lock_timeout`. `lock_timeout` limits each lock wait, and `statement_timeout` limits the whole statement, which can wait more than once. The error is 57014. It used to reach the client as a 500. The transaction has already rolled back, so it is now retried like a lock timeout.
 3. **Idempotency keys are 8 to 128 visible ASCII characters.** With non-ASCII keys, Java's `String.length()` (UTF-16 units) and Postgres's `length()` (characters) can disagree.
+
+## 14. Changes while building phase 2 (2026-12-05)
+
+1. **The relay tells outages from bad rows.** Kafka marks transient errors as `RetriableException` (timeouts, no leader). Those count nothing against the row and make the relay back off. Only non-retriable errors (for example `RecordTooLargeException`) count toward the 10-strike quarantine. Without this, a 10-poll broker outage would have quarantined every pending row.
+2. **The relay stops sending at the first retriable failure in a batch.** Otherwise, with the broker down, each of 100 sends would wait `max.block.ms` (5 s) for metadata in turn.
+3. **`StringDeserializer` plus parsing in the listener**, instead of `ErrorHandlingDeserializer` (section 6).
+4. **The consumer treats unknown exceptions as transient.** Only `InvalidEventException` and `DataIntegrityViolationException` go to the DLT. A bug that throws something else stalls the partition (lag alerts) rather than quietly dead-lettering valid events.
+5. **Topic auto-creation is off in Compose.** The relay creates `ledger.transfer-posted.v1` (3 partitions) and statement-service creates its `.DLT`, so a typo can't create a stray one-partition topic.
+6. **Each service keeps its own copy of the event type.** `contracts/transfer-posted.v1.json` is the shared sample: the ledger tests that its published events have exactly those fields, and statement-service tests that it parses it, and ignores fields it does not know.
+7. **Fault hooks** are configured as described in section 7, with a halt mode for real runs and a throw mode for tests.
