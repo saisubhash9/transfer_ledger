@@ -46,7 +46,7 @@ log "building jars (tests skipped; run ./mvnw verify for those)"
 (cd statement-service && ./mvnw -q -B -DskipTests package)
 
 log "fresh Compose stack"
-docker compose down -v > /dev/null 2>&1
+docker compose --profile apps --profile tools --profile observability down -v > /dev/null 2>&1
 docker compose up -d --wait > /dev/null 2>&1
 
 log "ledger API on :8080"
@@ -95,7 +95,7 @@ wait_for "statements to catch up" 120 bash -c \
 
 log "results"
 docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
-  --topic "$TOPIC" --from-beginning --timeout-ms 10000 --property print.headers=true --property print.value=false \
+  --topic "$TOPIC" --from-beginning --timeout-ms 10000 --formatter-property print.headers=true --formatter-property print.value=false \
   2> /dev/null | grep -o 'event_id:[0-9a-f-]*' > "$LOGS/topic-event-ids.txt" || true
 ON_TOPIC=$(wc -l < "$LOGS/topic-event-ids.txt" | tr -d ' ')
 DISTINCT=$(sort -u "$LOGS/topic-event-ids.txt" | wc -l | tr -d ' ')

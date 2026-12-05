@@ -19,3 +19,22 @@ jobs:
           java-version: '25'
           cache: maven
       - run: ./mvnw -B verify
+
+  # End to end on every push: three processes, Kafka, two databases, the relay killed in its
+  # crash window, then statements reconciled against the ledger (scripts/relay-crash-demo.sh).
+  crash-demo:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: scripts/relay-crash-demo.sh
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-demo-logs
+          path: bench/tmp/relay-crash/
