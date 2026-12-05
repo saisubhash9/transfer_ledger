@@ -1,0 +1,26 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: ledger-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - ledger-api:8080
+
+  - job_name: ledger-relay
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - relay-a:8082
+          - relay-b:8082
+
+  - job_name: statement-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - statement-service:8081

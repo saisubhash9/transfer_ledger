@@ -1,0 +1,90 @@
+groups:
+  - name: transfer-ledger
+    rules:
+      - alert: OutboxBacklogAging
+        expr: max(ledger_outbox_oldest_age_seconds) > 30
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: Outbox oldest pending row has been waiting longer than 30 seconds.
+          description: Check relay health (NoRelayLeader / Kafka connectivity), outbox pending count, and whether Kafka is reachable from relay instances.
+
+      - alert: OutboxRowsQuarantined
+        expr: max(ledger_outbox_failed) > 0
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: One or more outbox rows are quarantined after repeated publish failures.
+          description: Inspect quarantined rows in the outbox table (failed_at set), relay logs for permanent send errors, and run repair after fixing the root cause.
+
+      - alert: NoRelayLeader
+        expr: (sum(ledger_relay_leader) < 1) or absent(ledger_relay_leader)
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: No relay instance is currently the leader.
+          description: Check that relay-a and relay-b are up, can reach ledger-db and each other for leadership, and review relay logs for election or connectivity errors.
+
+      - alert: MoreThanOneRelayLeader
+        expr: sum(ledger_relay_leader) > 1
+        for: 30s
+        labels:
+          severity: ticket
+        annotations:
+          summary: More than one relay reports leadership at the same time.
+          description: Confirm whether this is brief failover overlap; if it persists, check relay clock skew, DB connectivity, and leadership lease logic on both instances.
+
+      - alert: StatementConsumerLag
+        expr: max(kafka_consumer_fetch_manager_records_lag_max{application="statement-service"}) > 1000
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: Statement-service consumer lag is above 1000 records on at least one partition.
+          description: Check statement-service health, statements-db latency and pool pending, delivery failure rates, and whether a partition is stuck on retries.
+
+      - alert: DeadLetters
+        expr: increase(statements_dlt_total[5m]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: At least one message was routed to the dead-letter topic in the last five minutes.
+          description: Inspect DLT payloads and consumer logs for parse or integrity errors; fix bad events or code before replaying from the DLT.
+
+      - alert: ConsumerRetrying
+        expr: sum(rate(statements_delivery_failures_total[1m])) > 0
+        for: 2m
+        labels:
+          severity: ticket
+        annotations:
+          summary: Statement delivery is failing and retrying for a sustained period.
+          description: Check errors broken down by label on statements_delivery_failures_total, statements-db availability, and HikariCP pending connections for statement-service.
+
+      - alert: TransfersBusy
+        expr: |
+          sum(rate(ledger_transfer_seconds_count{outcome="busy"}[1m]))
+          /
+          sum(rate(ledger_transfer_seconds_count[1m]))
+          > 0.05
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: More than 5% of transfer attempts are ending in a busy outcome.
+          description: Check hot-account contention, lock_timeout settings, ledger-api load, and HikariCP pool saturation on ledger-service.
+
+      - alert: TransferLatencyHigh
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (le) (rate(ledger_transfer_seconds_bucket{outcome="posted"}[5m]))
+          ) > 0.25
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: Posted transfer latency p99 has exceeded 250 ms for five minutes.
+          description: Check ledger-db query latency, connection pool wait, lock contention on accounts, and compare posted rate to CPU and JVM metrics on ledger-api.
