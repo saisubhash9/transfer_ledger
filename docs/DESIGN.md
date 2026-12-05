@@ -26,7 +26,7 @@ Non-goals: currency conversion, authentication, a UI, sharding, multi-region, re
 client ── POST /transfers (Idempotency-Key) ──▶ ledger-api ──▶ ledger-db (PostgreSQL)
                                                    one transaction: transfer + 2 entries + balances + outbox row
                                                                      │
-                                          ledger-relay (same codebase, relay profile, one instance)
+                                          ledger-relay ×2 (same codebase, relay profile, one leader)
                                           read batch → send → mark acked rows
                                                                      ▼
                                                  Kafka  ledger.transfer-posted.v1  (key = transfer id)
@@ -176,7 +176,7 @@ loop:
 - **No database transaction is held while waiting on Kafka,** so a slow broker can't pin connections, hold locks, or stall vacuum.
 - **The crash window.** If the relay dies after Kafka acked a record but before `published_at` was written, it sends the row again on restart, with the same `event_id`. The producer's idempotence can't catch this, because the restart makes a fresh send. The consumer's inbox does. This is the window the fault hook targets.
 - **One bad row can't block the rest.** After 10 failures a row gets `failed_at` and is skipped. `outbox_failed` is a metric. A repair command resets it, and a non-empty failed set counts as drift.
-- **One instance only.** A second instance would need claim leases, and order is not required downstream. `SKIP LOCKED` with leases is a stretch goal.
+- **Two instances, one leader.** Both relays run; only the holder of a Postgres session-level advisory lock (`pg_try_advisory_lock`, on a dedicated connection outside the pool) publishes. If the leader dies, its session ends and Postgres frees the lock; the standby polls every second and takes over. `idle_session_timeout = 60s` on that connection (longer than one batch can wait on Kafka) covers a leader that hangs without its connection closing. Leadership is an efficiency guard, not a correctness one: during a brief overlap two relays may both publish a row, which is just another at-least-once duplicate for the inbox. Scaling *out* (several relays publishing at once) would need claim leases with `SKIP LOCKED`, and is not needed at this volume.
 - **Kafka durability assumption.** G6 holds only if acked records survive. Compose runs one broker for development, so the README is explicit about that. The production setting is `replication.factor=3`, `min.insync.replicas=2`, unclean leader election off. A 3-broker Compose file with a broker kill is a stretch goal.
 - **Why not Kafka transactions, or CDC?** Kafka's exactly-once covers Kafka→Kafka, so the DB→Kafka edge still needs the outbox and the Kafka→DB edge still needs the inbox. CDC (Debezium) gives lower latency for more infrastructure. Comparing it is a stretch goal.
 - **No cleanup in v1.** Rows stay for audit. In production: delete published rows older than the recovery horizon, in batches. Past that horizon, rebuild the projection from the journal (section 6).
@@ -262,22 +262,21 @@ Two separate runs, because latency measured during deliberate crashes isn't a la
 
 ## 9. Observability
 
-- **Metrics (Micrometer):**
-  - `ledger_transfer_seconds` (by outcome);
-  - `ledger_replays_total`;
-  - `ledger_lock_timeouts_total`;
-  - `outbox_pending`;
-  - `outbox_oldest_age_seconds`;
-  - `outbox_failed`;
-  - `relay_published_total`;
-  - `statements_duplicates_skipped_total`;
-  - `statements_dlt_total`;
-  - consumer lag.
-- **Logs:** structured, carrying `transfer_id` and `event_id`.
+`make monitor` starts Prometheus (scraping every service's `/actuator/prometheus` every 5 s) and Grafana with a provisioned dashboard (`observability/`).
+
+- **Metrics (Micrometer, Prometheus names):**
+  - `ledger_transfer_seconds` histogram, by `outcome` (posted, rejected, replayed, busy, …) and `isolation`;
+  - `ledger_transfer_retries_total{reason}` (deadlock, serialization, lock_timeout, statement_timeout, connection) and `ledger_replays_total`;
+  - `ledger_outbox_pending`, `ledger_outbox_oldest_age_seconds`, `ledger_outbox_failed` (gauges read from the table) and `ledger_outbox_published_total`;
+  - `ledger_relay_leader{relay}` and `ledger_relay_leadership_acquired_total{relay}`;
+  - `statements_applied_total`, `statements_duplicates_skipped_total`, `statements_dlt_total`, `statements_delivery_failures_total{error}`;
+  - consumer lag from Kafka's client metrics (`kafka_consumer_fetch_manager_records_lag_max`), and `*_faults_fired_total{point}` so a chaos run can prove each hook fired.
+- **Alerts** (`observability/alerts.yml`): outbox backlog older than 30 s, quarantined rows, no relay leader or two, consumer lag, dead letters, consumer retrying, more than 5% busy responses, posted p99 above 250 ms.
+- **Logs:** plain Spring Boot logs. Structured logs carrying `transfer_id` and `event_id` are a follow-up.
 
 ## 10. Trade-offs, decided
 
-- **Row locks (`FOR NO KEY UPDATE`) rather than SERIALIZABLE.** The behavior is predictable and the failure mode easy to explain. SERIALIZABLE would need retries on every conflict under contention. Measuring both is a stretch goal.
+- **Row locks (`FOR NO KEY UPDATE`) rather than SERIALIZABLE.** The behavior is predictable and the failure mode easy to explain. SERIALIZABLE needs retries on every conflict under contention. Both are implemented (`ledger.posting.isolation`), both pass the same correctness tests (`SerializableIT`), and `make bench` measures the difference; see the README.
 - **A cached balance next to the journal, rather than computing it.** Reads are O(1) and the funds check runs under the lock. G2 is checked, not assumed.
 - **A sticky rejection.** A 422 for insufficient funds is the final answer for that key, as payment APIs treat a decline. Retry with a new key after funding.
 - **A polling outbox with one relay, rather than CDC or leased multi-relay.** It is simple and easy to own. Both alternatives are stretch goals.
@@ -289,7 +288,7 @@ Two separate runs, because latency measured during deliberate crashes isn't a la
 - **Why lock before insert?** See the foreign-key lock deadlock in section 4.
 - **What if the relay crashes after Kafka acks?** It republishes, and the inbox dedupes.
 - **What if Kafka loses an acked record?** That's the replication settings in section 5, plus rebuilding from the journal.
-- **How do you scale the relay or the consumer?** Leases with `SKIP LOCKED`; more partitions; per-account keys if order matters.
+- **How do you scale the relay or the consumer?** Today: one leading relay plus a standby (advisory lock). Out: leases with `SKIP LOCKED`; more partitions; per-account keys if order matters.
 - **What is your timeout budget?** `lock_timeout`, `statement_timeout`, the producer timeouts, and client retries.
 - **How do you reconcile a live system?** Compare up to a watermark, such as events posted more than 5 minutes ago, instead of waiting for lag to be zero.
 - **Key retention and scoping?** Today keys live as long as their transfer row. In production: scope them per client and set a retention window.
@@ -328,3 +327,33 @@ Two separate runs, because latency measured during deliberate crashes isn't a la
 5. **Topic auto-creation is off in Compose.** The relay creates `ledger.transfer-posted.v1` (3 partitions) and statement-service creates its `.DLT`, so a typo can't create a stray one-partition topic.
 6. **Each service keeps its own copy of the event type.** `contracts/transfer-posted.v1.json` is the shared sample: the ledger tests that its published events have exactly those fields, and statement-service tests that it parses it, and ignores fields it does not know.
 7. **Fault hooks** are configured as described in section 7, with a halt mode for real runs and a throw mode for tests.
+
+## 15. Phase 3 and 4: proof, add-ons, and what changed (2026-12-05)
+
+**Built:** container images and Compose profiles (`apps`, `tools`, `observability`); k6 load scripts; `bench/run_chaos.py` and `bench/reconcile.py` (section 8's correctness run); `bench/run_latency.py` (section 8's latency run); results in `bench/results/`, rendered into the README by `make readme`; Prometheus, alert rules and a Grafana dashboard; the crash demo in CI.
+
+**Add-ons beyond the plan:**
+1. **Relay failover.** Two relays and a Postgres advisory lock (section 5). The chaos run kills the *current leader* three times and measures how long the standby takes to report itself leader.
+2. **Row locks vs SERIALIZABLE**, switchable with `ledger.posting.isolation`, both covered by tests and compared by the latency run. Balances are updated in id order in both modes.
+3. **Runtime fault arming** (`POST /internal/faults/{point}`), only with `*.fault-admin.enabled=true`, so the chaos script crashes whichever relay leads at that moment.
+
+**The correctness run as built** (`make chaos`):
+- 1,000 accounts seeded through the API with 150,000 minor units each, low enough that some transfers are rejected.
+- 10,000 logical transfers at 100/s (open loop, 600 VUs preallocated so none are dropped):
+  - 74% sent once, 17% sent twice in sequence, 8% sent twice at the same instant, 1% reusing their key with a different amount;
+  - every send retries 503, 5xx and network errors with the same key for about 20 s.
+- Faults during the load: the relay leader halted 3 times in the ack-before-mark window, the consumer halted twice after its DB commit, statements-db stopped for at least 31 s, ledger-db restarted once.
+- `reconcile.py` then runs 16 checks. The run fails on any one, including a fault that did not fire, an op k6 never started, or a topic read that does not match Kafka's offsets.
+
+**Changes made during this phase:**
+1. `idle_session_timeout` on the leader connection is 60 s, not 15 s: a batch can wait 30 s on Kafka, and a shorter timeout would drop a healthy leader mid-batch (Composer review).
+2. Hikari's connection timeout is 3 s (from 30 s), so a database outage turns into quick 503s and client retries, not piled-up requests.
+3. The latency run counts in-request retries only over the measured window, and resets the stack before each isolation mode, so neither runs on the other's rows (Grok review).
+4. The reconciler fails when a fault fact is missing, when k6 exits non-zero, or when not every op started (Composer and Grok reviews).
+5. Kafka 4.4's console consumer prints a deprecation warning to stdout for `--property`; the reconciler uses `--formatter-property`.
+
+**Review findings rejected after checking:** k6 lowercasing response header names (the op log shows replayed responses counted, so it does not), and Prometheus keeping a dead relay's `leader=1` for five minutes (a failed scrape writes staleness markers at once).
+
+**What the latency run found** (`bench/results/20261205-m2-max-latency.json`, README table):
+1. **Row locks vs SERIALIZABLE.** With uniform traffic both are fast up to 1,000/s. At 2,000/s SERIALIZABLE's p99 is 83 ms against row locks' 20 ms, with 60 in-request retries per 1,000 requests. With 30% of traffic on one account at 2,000/s, row locks completed every transfer (0 retries, 0 busy) at a p99 of 466 ms (transfers queue on the hot row), while SERIALIZABLE retried 518 of every 1,000 requests and answered 11.5% with 503. Row locks stay the default: for money movement, waiting beats failing, and their worst case is visible as latency rather than as client errors.
+2. **The hot account moves downstream.** Commit-to-statement p95 rose to 0.8–1.9 s with a hot account at 1,000–2,000/s. Every event for that account upserts the same `daily_totals (account, day)` row, so the consumer's three partition threads queue on that row lock. Fixes, not built: one counter row per partition summed at read time, or batching upserts per poll.
