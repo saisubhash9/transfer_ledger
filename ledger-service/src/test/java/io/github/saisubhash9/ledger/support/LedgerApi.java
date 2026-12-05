@@ -64,6 +64,22 @@ public final class LedgerApi {
 		return post("/transfers", body, idempotencyKey);
 	}
 
+	/** Like a well-behaved client: on 503 (busy), retry with the same key until there is a final answer. */
+	public Response transferUntilFinal(String idempotencyKey, UUID from, UUID to, long amountMinor, String currency) {
+		Response response = transfer(idempotencyKey, from, to, amountMinor, currency);
+		for (int attempt = 1; response.status() == 503 && attempt < 50; attempt++) {
+			try {
+				Thread.sleep(10L * attempt);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new IllegalStateException(e);
+			}
+			response = transfer(idempotencyKey, from, to, amountMinor, currency);
+		}
+		return response;
+	}
+
 	public Response post(String path, Object body, String idempotencyKey) {
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
 			.header("Content-Type", "application/json")

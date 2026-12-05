@@ -18,6 +18,7 @@ class RetryableErrorsTest {
 	@ParameterizedTest
 	@CsvSource({
 		"40P01, deadlock",
+		"40001, serialization",
 		"55P03, lock_timeout",
 		"57014, statement_timeout",
 		"08006, connection",

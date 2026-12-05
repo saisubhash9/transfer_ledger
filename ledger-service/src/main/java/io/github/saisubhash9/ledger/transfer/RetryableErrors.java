@@ -35,6 +35,10 @@ final class RetryableErrors {
 		if (sqlState.equals("40P01")) {
 			return Optional.of("deadlock");
 		}
+		// SERIALIZABLE mode: Postgres aborted this transaction to keep the schedule serializable.
+		if (sqlState.equals("40001")) {
+			return Optional.of("serialization");
+		}
 		if (sqlState.equals("55P03")) {
 			return Optional.of("lock_timeout");
 		}

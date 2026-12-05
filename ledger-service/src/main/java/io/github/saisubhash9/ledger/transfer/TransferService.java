@@ -12,10 +12,13 @@ import java.util.regex.Pattern;
 import io.github.saisubhash9.ledger.outbox.OutboxWriter;
 import io.github.saisubhash9.ledger.web.ApiException;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,17 +44,39 @@ public class TransferService {
 	private final TransferReader reader;
 	private final OutboxWriter outbox;
 	private final MeterRegistry metrics;
+	private final PostingIsolation isolation;
 
-	TransferService(JdbcClient jdbc, TransactionTemplate tx, TransferReader reader, OutboxWriter outbox,
-			MeterRegistry metrics) {
+	TransferService(JdbcClient jdbc, PlatformTransactionManager transactionManager, TransferReader reader,
+			OutboxWriter outbox, MeterRegistry metrics,
+			@Value("${ledger.posting.isolation:row-locks}") String isolation) {
 		this.jdbc = jdbc;
-		this.tx = tx;
+		this.isolation = PostingIsolation.parse(isolation);
+		this.tx = new TransactionTemplate(transactionManager);
+		this.tx.setIsolationLevel(this.isolation.isolationLevel);
 		this.reader = reader;
 		this.outbox = outbox;
 		this.metrics = metrics;
 	}
 
+	/** Times every call by outcome: posted, rejected, replayed, or the error code (busy, invalid_request…). */
 	public TransferResult post(String idempotencyKey, TransferRequest request) {
+		Timer.Sample sample = Timer.start(metrics);
+		String outcome = "error";
+		try {
+			TransferResult result = postWithRetries(idempotencyKey, request);
+			outcome = result.replayed() ? "replayed" : result.transfer().status();
+			return result;
+		}
+		catch (ApiException e) {
+			outcome = e.code();
+			throw e;
+		}
+		finally {
+			sample.stop(metrics.timer("ledger.transfer", "outcome", outcome, "isolation", isolation.tag()));
+		}
+	}
+
+	private TransferResult postWithRetries(String idempotencyKey, TransferRequest request) {
 		validate(idempotencyKey, request);
 		byte[] hash = request.hash();
 
@@ -112,12 +137,12 @@ public class TransferService {
 		// 2a. Lock both accounts, in id order, before inserting anything that references them.
 		// NO KEY UPDATE, not UPDATE: it does not conflict with the KEY SHARE locks that
 		// foreign-key checks take, which is what made revision 1 deadlock.
+		// In SERIALIZABLE mode there is no lock clause: Postgres tracks the read instead.
 		List<LockedAccount> locked = jdbc.sql("""
 				SELECT id, kind, currency, balance_minor
 				  FROM accounts
 				 WHERE id IN (:from, :to)
-				 ORDER BY id
-				   FOR NO KEY UPDATE""")
+				 ORDER BY id""" + isolation.lockClause)
 			.param("from", request.fromAccountId())
 			.param("to", request.toAccountId())
 			.query(LockedAccount::map)
@@ -165,8 +190,17 @@ public class TransferService {
 		if (insufficient) {
 			return reader.findById(id).orElseThrow();
 		}
-		long fromAfter = adjustBalance(from.id(), -amount);
-		long toAfter = adjustBalance(to.id(), amount);
+		// Update in the same id order as the SELECT, so SERIALIZABLE mode cannot deadlock here either.
+		long fromAfter = 0;
+		long toAfter = 0;
+		for (LockedAccount account : locked) {
+			if (account.id().equals(from.id())) {
+				fromAfter = adjustBalance(from.id(), -amount);
+			}
+			else {
+				toAfter = adjustBalance(to.id(), amount);
+			}
+		}
 		insertEntry(id, from.id(), -amount, fromAfter);
 		insertEntry(id, to.id(), amount, toAfter);
 		TransferResponse posted = reader.findById(id).orElseThrow();
