@@ -122,22 +122,24 @@ Money is `bigint` minor units (cents) in the database and `long` in Java. There 
    a. SELECT id, kind, currency, balance_minor FROM accounts
         WHERE id IN (:from, :to) ORDER BY id FOR NO KEY UPDATE
       Fewer than 2 rows → ROLLBACK, 404. Currency mismatch → ROLLBACK, 422. No key consumed.
-   b. INSERT INTO transfers (...) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id
+   b. Decide the outcome under the locks: funds short on a customer account → status 'rejected'.
+   c. INSERT INTO transfers (..., status) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id
       No row → a duplicate committed while we waited. ROLLBACK, then step 1 (replay or 409).
-   c. Funds short (customer account) → UPDATE status = 'rejected'. COMMIT, 422.
-      A rejection is the final answer for that key: a retry gets the same 422, even after funding.
+      The row is inserted with its final status, so transfers are never updated (append-only).
+      Rejected → COMMIT, 422. A rejection is the final answer for that key: a retry gets the same
+      422, even after funding.
    d. UPDATE both balances (RETURNING the new values); INSERT 2 journal entries with balance_after;
-      INSERT the outbox row. COMMIT, 201.
-3. 40P01, 55P03 (lock timeout) or a lost connection → ROLLBACK, then retry the whole thing from step 1
-   with the same key: up to 3 tries with jittered backoff, then 503. The key stays unclaimed, so the
-   client can retry with it.
+      INSERT the outbox row (phase 2). COMMIT, 201.
+3. 40P01 (deadlock), 55P03 (lock timeout), 57014 (statement timeout) or a lost connection → ROLLBACK,
+   then retry the whole thing from step 1 with the same key: up to 3 tries with jittered backoff,
+   then 503. The key stays unclaimed, so the client can retry with it.
 ```
 
 - **Why lock the accounts before inserting the transfer.** Inserting a row that references `accounts` takes a `FOR KEY SHARE` lock on those rows, for the foreign key. `FOR UPDATE` conflicts with `FOR KEY SHARE`. In revision 1, which claimed the key first and then locked with `FOR UPDATE`, two transfers sharing an account each held the key-share lock and waited to upgrade, a deadlock regardless of id order. Locking first, with `FOR NO KEY UPDATE`, avoids it twice over:
   - `NO KEY UPDATE` does not conflict with other transactions' key-share locks;
   - this transaction already holds the stronger lock when its own inserts check the foreign keys.
 
-  `PostingIT.sharedAccountNoDeadlock` reproduces the revision-1 deadlock with `FOR UPDATE` and shows it is gone.
+  `LockOrderIT` reproduces the revision-1 deadlock with `FOR UPDATE` and shows both fixes avoid it. `PostingIT.sharedAccountsDoNotDeadlock` runs 240 concurrent transfers over shared accounts and requires zero deadlock retries.
 - **Hot accounts.** Every transfer touching one account queues on its row lock. `lock_timeout` turns a long queue into a fast 503 that the client retries, instead of an exhausted connection pool. Hot-account throughput is measured, not hidden.
 - **Replays rebuild the response from immutable rows** (the transfer plus its entries), with the header `Idempotent-Replayed: true`. Keys are kept as long as the transfer row. Retention and per-client key scoping are noted as production follow-ups.
 - **Seeding** goes through this same path: transfers from an external account, never direct balance inserts.
@@ -202,11 +204,11 @@ loop:
 | # | Failure | What happens | Covered by |
 |---|---|---|---|
 | F1 | Client times out after commit and retries | Fast-path replay, applied once | `IdempotencyIT.retryAfterCommitReplays` |
-| F2 | The same request sent twice concurrently | One posts. The other waits on the account lock, then replays | `IdempotencyIT.concurrentDuplicates` (20 threads, 1 key) |
-| F3 | Same key, different body | 409. Nothing posted | `IdempotencyIT.keyReuseRejected` |
-| F4 | Invalid input, or an unknown account | 400 or 404. Key not consumed. A later valid request with that key posts | `IdempotencyIT.invalidDoesNotConsumeKey` |
-| F5 | Crash inside the posting transaction | Full rollback. The retry posts | `PostingIT.rollbackLeavesNothing` |
-| F6 | Concurrent transfers sharing an account (A→B, B→A, A→C) | No deadlock | `PostingIT.sharedAccountNoDeadlock` (inserts forced to interleave) |
+| F2 | The same request sent twice concurrently | One posts. The other waits on the account lock, then replays | `IdempotencyIT.concurrentDuplicatesPostOnce` (20 threads, 1 key) |
+| F3 | Same key, different body | 409. Nothing posted | `IdempotencyIT.keyReusedWithDifferentBodyIsRejected` |
+| F4 | Invalid input, or an unknown account | 400 or 404. Key not consumed. A later valid request with that key posts | `IdempotencyIT.invalidRequestsDoNotConsumeTheKey` |
+| F5 | Crash inside the posting transaction | Full rollback. The retry posts | `PostingIT.failureMidTransactionLeavesNothing` |
+| F6 | Concurrent transfers sharing an account (A→B, B→A, A→C) | No deadlock | `PostingIT.sharedAccountsDoNotDeadlock`, `LockOrderIT` (forced interleaving) |
 | F7 | Relay dies after the Kafka ack, before marking | Republished with the same `event_id`. The inbox skips it | `OutboxCrashIT` (one-shot hook) |
 | F8 | Kafka unavailable | Transfers still commit. The relay backs off, then drains | `OutboxIT.brokerDownThenUp` |
 | F9 | A row Kafka always rejects | Quarantined after 10 tries. The rows behind it keep flowing | `OutboxIT.poisonRowQuarantined` |
@@ -306,3 +308,9 @@ Two separate runs, because latency measured during deliberate crashes isn't a la
    - A G1 trigger, `UNIQUE (aggregate_id, event_type)` on the outbox, and `applied_at` on statement lines.
    - Daily totals bucketed by UTC day.
    - Two databases instead of one.
+
+## 13. Changes while building phase 1 (2026-12-04)
+
+1. **The transfer row is inserted with its final status.** The outcome is decided under the account locks, before the insert, so no row in `transfers` or `journal_entries` is ever updated. A trigger rejects any `UPDATE` or `DELETE` on both tables.
+2. **Statement timeouts are retried too.** A mutation test (revision-1 lock order put back on purpose) showed that under heavy contention `statement_timeout` fires before `lock_timeout`. `lock_timeout` limits each lock wait, and `statement_timeout` limits the whole statement, which can wait more than once. The error is 57014. It used to reach the client as a 500. The transaction has already rolled back, so it is now retried like a lock timeout.
+3. **Idempotency keys are 8 to 128 visible ASCII characters.** With non-ASCII keys, Java's `String.length()` (UTF-16 units) and Postgres's `length()` (characters) can disagree.
