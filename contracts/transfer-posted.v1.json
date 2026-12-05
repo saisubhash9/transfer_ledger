@@ -1,0 +1,22 @@
+{
+  "event_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "schema_version": 1,
+  "transfer_id": "33528038-751e-4143-a4d4-f7239f3d2d2d",
+  "posted_at": "2026-12-05T01:00:41.078699Z",
+  "amount_minor": 2500,
+  "currency": "USD",
+  "entries": [
+    {
+      "entry_id": 101,
+      "account_id": "12cd46a4-914e-4f93-8c32-1f3c6ddb1ef6",
+      "amount_minor": -2500,
+      "balance_after_minor": 7500
+    },
+    {
+      "entry_id": 102,
+      "account_id": "11bd20f7-3b16-401c-851b-cf1df282fc78",
+      "amount_minor": 2500,
+      "balance_after_minor": 2500
+    }
+  ]
+}

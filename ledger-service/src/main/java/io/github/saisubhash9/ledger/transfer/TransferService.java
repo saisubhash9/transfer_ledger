@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
+import io.github.saisubhash9.ledger.outbox.OutboxWriter;
 import io.github.saisubhash9.ledger.web.ApiException;
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -38,12 +39,15 @@ public class TransferService {
 	private final JdbcClient jdbc;
 	private final TransactionTemplate tx;
 	private final TransferReader reader;
+	private final OutboxWriter outbox;
 	private final MeterRegistry metrics;
 
-	TransferService(JdbcClient jdbc, TransactionTemplate tx, TransferReader reader, MeterRegistry metrics) {
+	TransferService(JdbcClient jdbc, TransactionTemplate tx, TransferReader reader, OutboxWriter outbox,
+			MeterRegistry metrics) {
 		this.jdbc = jdbc;
 		this.tx = tx;
 		this.reader = reader;
+		this.outbox = outbox;
 		this.metrics = metrics;
 	}
 
@@ -158,13 +162,19 @@ public class TransferService {
 
 		// 2d. Move the money: two balance updates and two journal entries, in this transaction.
 		// A rejection commits only the transfer row, so a retry gets the same 422.
-		if (!insufficient) {
-			long fromAfter = adjustBalance(from.id(), -amount);
-			long toAfter = adjustBalance(to.id(), amount);
-			insertEntry(id, from.id(), -amount, fromAfter);
-			insertEntry(id, to.id(), amount, toAfter);
+		if (insufficient) {
+			return reader.findById(id).orElseThrow();
 		}
-		return reader.findById(id).orElseThrow();
+		long fromAfter = adjustBalance(from.id(), -amount);
+		long toAfter = adjustBalance(to.id(), amount);
+		insertEntry(id, from.id(), -amount, fromAfter);
+		insertEntry(id, to.id(), amount, toAfter);
+		TransferResponse posted = reader.findById(id).orElseThrow();
+
+		// 2e. The event, in the same transaction: it exists if and only if the transfer does (G5).
+		TransferPostedEvent event = TransferPostedEvent.of(posted);
+		outbox.append(event.eventId(), TransferPostedEvent.TYPE, posted.id(), event);
+		return posted;
 	}
 
 	private long adjustBalance(UUID accountId, long delta) {

@@ -57,4 +57,18 @@ SELECT 'transfer currency differs from an account currency', t.id::text
   FROM transfers t
   JOIN accounts f ON f.id = t.from_account_id
   JOIN accounts d ON d.id = t.to_account_id
- WHERE f.currency <> t.currency OR d.currency <> t.currency;
+ WHERE f.currency <> t.currency OR d.currency <> t.currency
+UNION ALL
+SELECT 'G5 posted transfer without exactly one TransferPosted outbox row', t.id::text
+  FROM transfers t
+ WHERE t.status = 'posted'
+   AND (SELECT count(*) FROM outbox o WHERE o.aggregate_id = t.id AND o.event_type = 'TransferPosted') <> 1
+UNION ALL
+SELECT 'G5 rejected transfer has an outbox row', t.id::text
+  FROM transfers t
+  JOIN outbox o ON o.aggregate_id = t.id
+ WHERE t.status = 'rejected'
+UNION ALL
+SELECT 'G5 outbox payload names a different transfer', o.id::text
+  FROM outbox o
+ WHERE o.event_type = 'TransferPosted' AND (o.payload ->> 'transfer_id')::uuid <> o.aggregate_id;
